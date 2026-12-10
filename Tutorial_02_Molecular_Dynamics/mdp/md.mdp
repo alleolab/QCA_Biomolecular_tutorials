@@ -1,0 +1,88 @@
+; md.mdp - production molecular dynamics
+;
+; PURPOSE
+; The restraints come off and the system evolves freely. Everything before
+; this was preparation; this is the only stage whose trajectory is data.
+;
+; nsteps is set from a measured benchmark on the machine this runs on, not
+; chosen by convention - see reference_results/gromacs_benchmark.md and the
+; note at the bottom of this file.
+
+; No "define" line: no position restraints. This is the difference that
+; matters between this file and npt.mdp.
+
+integrator      = md
+dt              = 0.002
+nsteps          = 2500000       ; 5 ns - OVERRIDE for the teaching run; see below
+
+; --- Output ----------------------------------------------------------------
+; 10 ps between frames. Two things set this: a frame costs disk space, and
+; consecutive frames of a protein are strongly correlated anyway, so sampling
+; faster buys very little independent information. See the analysis notebook
+; on effective sample size.
+nstxout-compressed  = 5000      ; compressed coordinates every 10 ps
+nstenergy           = 5000      ; energies every 10 ps
+nstlog              = 5000
+nstxout             = 0         ; no full-precision coordinates: not needed
+nstvout             = 0         ; no velocities: not needed unless restarting
+                                ;   with exact continuation
+compressed-x-grps   = System
+
+continuation            = yes
+constraint_algorithm    = lincs
+constraints             = h-bonds
+lincs_iter              = 1
+lincs_order             = 4
+
+cutoff-scheme   = Verlet
+nstlist         = 20
+ns_type         = grid
+pbc             = xyz
+
+coulombtype     = PME
+pme_order       = 4
+fourierspacing  = 0.12
+rcoulomb        = 1.0
+vdwtype         = cutoff
+vdw-modifier    = potential-shift-verlet
+rvdw            = 1.0
+DispCorr        = EnerPres
+
+tcoupl          = V-rescale
+tc-grps         = Protein_LIG Water_and_ions
+tau_t           = 0.1     0.1
+ref_t           = 300     300
+
+; Parrinello-Rahman for production. It has a correct ensemble and a longer
+; natural timescale than C-rescale, which is what you want once the system is
+; already equilibrated - and it is the barostat most published protein
+; simulations used, which matters when comparing numbers to the literature.
+pcoupl              = Parrinello-Rahman
+pcoupltype          = isotropic
+tau_p               = 2.0
+ref_p               = 1.0
+compressibility     = 4.5e-5
+
+gen_vel         = no            ; continue from NPT
+
+comm-mode       = Linear
+nstcomm         = 100
+comm-grps       = Protein_LIG Water_and_ions
+
+; ---------------------------------------------------------------------------
+; ON TRAJECTORY LENGTH
+;
+; 5 ns is NOT enough to converge anything about this system. It is enough to
+; answer a narrower and still useful question: does the docked binding mode
+; survive when water, flexibility and thermal motion are treated explicitly?
+; That is a stability question, and it is answerable in nanoseconds because an
+; unstable pose usually fails early.
+;
+; It is NOT enough for: binding free energies, side-chain rearrangement in the
+; pocket, loop motion, or any claim about which of two ligands binds better.
+; Those need hundreds of nanoseconds to microseconds, and replicas.
+;
+; Set nsteps from the benchmark for your own machine. The teaching run uses a
+; shorter value chosen to fit the session; scripts/run_md.sh overrides nsteps
+; on the mdrun command line so this file stays the scientific reference.
+; ---------------------------------------------------------------------------

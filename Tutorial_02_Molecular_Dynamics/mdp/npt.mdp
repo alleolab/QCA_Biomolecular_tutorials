@@ -1,0 +1,73 @@
+; npt.mdp - equilibration at constant pressure and temperature
+;
+; PURPOSE
+; NVT fixed the temperature but left the box size at whatever gmx solvate
+; produced, which is not the density water actually has at 300 K and 1 bar.
+; This stage couples the system to a barostat and lets the box shrink or
+; expand until the density is right.
+;
+; What to check afterwards: the density should settle near 1000 kg/m3 (a
+; little above, because the protein is denser than water) and stop drifting.
+; If it is still falling at the end of the stage, the stage was too short.
+;
+; Restraints are still on. They come off only for production.
+
+define          = -DPOSRES -DPOSRES_LIGAND
+
+integrator      = md
+dt              = 0.002
+nsteps          = 50000         ; 100 ps
+
+nstxout-compressed = 5000
+nstenergy          = 500
+nstlog             = 500
+compressed-x-grps  = System
+
+; Velocities are inherited from NVT, so do not re-constrain the start and do
+; not regenerate velocities: that would throw away the equilibration we just
+; paid for.
+continuation            = yes
+constraint_algorithm    = lincs
+constraints             = h-bonds
+lincs_iter              = 1
+lincs_order             = 4
+
+cutoff-scheme   = Verlet
+nstlist         = 20
+ns_type         = grid
+pbc             = xyz
+
+coulombtype     = PME
+pme_order       = 4
+fourierspacing  = 0.12
+rcoulomb        = 1.0
+vdwtype         = cutoff
+vdw-modifier    = potential-shift-verlet
+rvdw            = 1.0
+DispCorr        = EnerPres
+
+tcoupl          = V-rescale
+tc-grps         = Protein_LIG Water_and_ions
+tau_t           = 0.1     0.1
+ref_t           = 300     300
+
+; --- Pressure coupling -----------------------------------------------------
+; C-rescale is the stochastic cell-rescaling barostat. Like V-rescale for
+; temperature, it samples the correct ensemble - Berendsen does not - and it
+; is stable from the very start of equilibration, which Parrinello-Rahman is
+; not.
+pcoupl              = C-rescale
+pcoupltype          = isotropic
+tau_p               = 2.0
+ref_p               = 1.0
+compressibility     = 4.5e-5    ; of water, at 300 K and 1 bar (1/bar)
+refcoord_scaling    = com       ; required with position restraints under
+                                ; pressure coupling: scales the reference
+                                ; coordinates with the box, so the restraints
+                                ; do not fight the barostat
+
+gen_vel         = no
+
+comm-mode       = Linear
+nstcomm         = 100
+comm-grps       = Protein_LIG Water_and_ions

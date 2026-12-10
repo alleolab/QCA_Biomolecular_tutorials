@@ -1,0 +1,138 @@
+# =====================================================================
+# Tutorial 01 - Structure-based molecular docking of a TYK2 inhibitor
+#               series with AutoDock Vina
+# =====================================================================
+# Every number a student might want to change lives here, not in the
+# notebook. Edit this file, re-run the notebook: nothing else to touch.
+#
+# Values marked [MEASURED] were derived from the structures themselves;
+# the derivation is in scripts/ and is re-checked by tests/.
+
+system:
+  name: TYK2
+  # Non-receptor tyrosine-protein kinase TYK2, JH1 (kinase) domain.
+  # 2.00 A X-ray structure; chain A is the only protein chain.
+  pdb_id: 4GIH
+  receptor_chain: A
+  # Residue name of the co-crystallised ligand in 4GIH. It is chemically
+  # identical to ligand ejm_46 of the series, which makes redocking
+  # validation and series ranking two views of the same molecule.
+  crystal_ligand_resname: 0X5
+  crystal_ligand_resid: 1201
+  reference_ligand_name: ejm_46
+  uniprot: P29597          # TYK2_HUMAN
+  refseq: NP_003322
+
+receptor_preparation:
+  # pH of the assay the affinities come from; sets the protonation states.
+  ph: 7.4
+  # Waters are NOT removed indiscriminately, and in this system the choice
+  # decides whether the protocol works at all. [MEASURED] Redocking the
+  # co-crystal ligand gives a top-pose RMSD of:
+  #     7.10 A with no waters        (FAILS the 2 A criterion)
+  #     0.46 A keeping HOH 1340      (passes)
+  #     0.45 A keeping 1340 + 1325   (passes)   <-- default
+  #     0.44 A keeping all 119
+  # The criterion below is physical and stated independently of the docking
+  # result: retain a water that makes a direct polar contact with the
+  # reference ligand. It selects HOH 1340 (2.65 A to the ligand amide N) and
+  # HOH 1325 (3.49 A to the ligand carbonyl O, also bridging SER985/ASP988).
+  # Both were checked against all 16 ligands: neither clashes with any of
+  # them, so retaining them does not bias the series.
+  # Full evidence in reference_results/benchmark_log.md.
+  water_policy: retain_ligand_contacts   # remove_all | retain_ligand_contacts | keep_all
+  water_ligand_contact_cutoff_angstrom: 3.5
+  # Below this distance to an APOLAR ligand atom a retained water is a steric
+  # clash; above it, a short contact to a polar atom is a hydrogen bond.
+  water_clash_cutoff_angstrom: 2.4
+  # 4GIH carries no cofactor and no metal. Nothing to retain here, but the
+  # notebook checks rather than assumes.
+  keep_heteroatoms: []
+  # The crystal construct is engineered (PDB header: MUTATION: YES). The
+  # notebook reports every difference against the reference sequence
+  # instead of silently accepting or silently "fixing" them.
+  report_sequence_differences: true
+  alternate_conformations: keep_highest_occupancy
+
+ligands:
+  source_sdf: data/tyk2_ligands.sdf
+  # Experimental data field in the SDF. These are standard binding free
+  # energies in kcal/mol derived from Ki, NOT Kd and NOT IC50.
+  affinity_field: r_exp_dg
+  affinity_units: kcal/mol
+  affinity_quantity: dG_from_Ki
+  temperature_kelvin: 298.15
+  # Stereochemistry is taken from the SDF as deposited and must survive
+  # every step; tests/ compares InChI before and after preparation.
+  preserve_input_stereochemistry: true
+  # Conformer generation for the starting 3D structure. Vina samples
+  # torsions itself, so this only needs to be a clean, unstrained start.
+  conformer_seed: 20261209
+  n_conformers: 1
+  ff_minimisation: MMFF94s
+  max_minimisation_steps: 500
+
+docking_box:
+  # [MEASURED] Centre of the bounding box of the 0X5 crystal pose, in the
+  # coordinate frame of the deposited 4GIH entry.
+  center: [-7.53, -8.67, -17.95]
+  # [MEASURED] A 22 A cube because:
+  #   * all 16 experimental reference poses fit inside it with at least
+  #     5.16 A of clearance on every face;
+  #   * 22 A exceeds the largest intramolecular heavy-atom distance in the
+  #     series (12.77 A, ejm_49), so even the biggest ligand can rotate
+  #     freely about the box centre;
+  #   * it encloses only 15.2% of chain A (62 residues) - the ATP site and
+  #     its immediate lobes - so the search stays focused.
+  size: [22.0, 22.0, 22.0]
+  reference_frame: 4GIH_deposited
+
+vina:
+  scoring: vina              # vina | vinardo | ad4
+  # Exhaustiveness is the number of independent Monte Carlo runs. The
+  # default of 8 is Vina's own; higher values buy reproducibility, not a
+  # better scoring function. The teaching value is benchmarked, not assumed.
+  exhaustiveness: 16
+  num_modes: 9               # poses reported per ligand
+  energy_range: 3.0          # kcal/mol window below the best pose
+  seed: 20261209             # fixed: docking is stochastic
+  cpu: 4                     # a standard Colab CPU session
+  # Redocking validation threshold. 2 A is the community convention, not a
+  # law of nature; the notebook discusses what it does and does not mean.
+  rmsd_success_angstrom: 2.0
+
+execution:
+  # Subset used for the live 60-minute session. Chosen to span the full
+  # experimental range and to include both the crystal ligand and the
+  # stereochemically interesting cyclopropanes.
+  teaching_subset:
+    - ejm_46   # = crystal ligand 0X5;  dG_exp -11.31  (validation anchor)
+    - jmc_23   # most potent in the set, dG_exp -11.70, 2 stereocentres
+    - ejm_42   # mid-range,              dG_exp  -9.78
+    - ejm_49   # largest ligand,         dG_exp  -7.75
+    - ejm_44   # weakest binder,         dG_exp  -7.42
+  run_full_series: false     # set true for the optional complete run
+  output_dir: results
+  figures_dir: figures
+
+analysis:
+  # Correlations are computed on the full series only. With five ligands a
+  # correlation coefficient is noise; the notebook says so and refuses to
+  # report one below this count.
+  min_ligands_for_correlation: 10
+  correlations: [pearson, spearman]
+  # Interaction detection cutoffs for the contact maps.
+  hbond_donor_acceptor_cutoff_angstrom: 3.5
+  hbond_angle_cutoff_degrees: 120.0
+  hydrophobic_contact_cutoff_angstrom: 4.0
+  # Binding-site residues used for the interaction tables. [MEASURED]:
+  # residues within 4.5 A of the 0X5 crystal pose.
+  binding_site_residues:
+    [901, 903, 904, 905, 906, 911, 928, 960, 979, 980, 981, 982, 983, 984,
+     1027, 1028, 1030, 1040, 1041]
+
+paths:
+  data_dir: data
+  scripts_dir: scripts
+  reference_dir: reference_results
+  cache_dir: cache

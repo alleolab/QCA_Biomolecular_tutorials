@@ -1,0 +1,49 @@
+# Tutorial 01 — docking environment
+#
+# These are the versions the tutorial was developed and tested against, on
+# Linux x86-64 with CPython 3.11. Pinned so a student in six months gets the
+# same numbers; relax the pins deliberately, not by accident.
+#
+#   pip install -r docking_requirements.txt
+#
+# TWO THINGS THAT WILL BITE YOU IF YOU DEVIATE:
+#
+# 1. gemmi is listed because Meeko 0.8.0 imports it without declaring it as a
+#    dependency. Dropping it gives a ModuleNotFoundError several steps later,
+#    at a point that gives no hint of the cause.
+#
+# 2. The `vina` wheels cover CPython 3.8-3.12 only. On 3.13 or newer pip falls
+#    back to building from source, which needs Boost and fails. On such an
+#    interpreter, omit `vina` and use the official static executable instead:
+#
+#        curl -L -o vina https://github.com/ccsb-scripps/AutoDock-Vina/\
+#        releases/download/v1.2.7/vina_1.2.7_linux_x86_64
+#        chmod +x vina
+#
+#    scripts/docking.py drives either backend; make_docker(prefer="cli") picks
+#    the executable. Both were tested and agree to within 0.03 A on the
+#    validation case.
+
+# --- docking engine and ligand preparation
+vina==1.2.7            ; python_version < "3.13"
+meeko==0.8.0
+gemmi==0.7.5
+
+# --- cheminformatics
+rdkit==2026.9.3
+
+# --- numerics and tables
+numpy==2.4.6
+scipy==1.17.1
+pandas==3.1.2
+
+# --- figures and interactive 3D
+matplotlib==3.10.9
+py3Dmol==3.0.0
+
+# --- configuration and notebook plumbing
+PyYAML>=6.0
+nbformat>=5.10
+
+# --- tests (not needed to run the tutorial)
+pytest>=8.0

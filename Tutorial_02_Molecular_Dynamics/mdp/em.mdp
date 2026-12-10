@@ -1,0 +1,42 @@
+; em.mdp - energy minimisation
+;
+; PURPOSE
+; The starting structure comes from three sources that have never seen each
+; other: crystallographic heavy atoms, hydrogens placed from templates, and
+; water molecules dropped in by gmx solvate. Some pairs of atoms are
+; consequently far too close, and a few are at distances where the
+; Lennard-Jones repulsion is enormous. Integrating Newton's equations from
+; there would convert that potential energy into velocity and the simulation
+; would fail - the famous "LINCS warning" followed by a segmentation fault.
+;
+; Minimisation removes those clashes without any dynamics at all: it just
+; walks downhill on the potential energy surface. It is not equilibration and
+; it does not sample anything. It is first aid.
+
+integrator      = steep         ; steepest descent: robust, not elegant
+emtol           = 1000.0        ; stop when max force < 1000 kJ/mol/nm
+emstep          = 0.01          ; initial step size (nm)
+nsteps          = 50000         ; an upper bound; convergence normally comes first
+
+nstlist         = 10
+cutoff-scheme   = Verlet
+ns_type         = grid
+pbc             = xyz
+
+; --- Non-bonded interactions -----------------------------------------------
+; 1.0 nm cutoffs with PME are the combination ff14SB was validated with.
+; Changing them is not a free parameter: the force field's balance between
+; solute-solute and solute-water interactions was tuned at these values.
+coulombtype     = PME
+rcoulomb        = 1.0
+vdwtype         = cutoff
+vdw-modifier    = potential-shift-verlet
+rvdw            = 1.0
+
+; Analytic correction for the dispersion energy beyond rvdw. Amber force
+; fields are parameterised with it; omitting it changes densities.
+DispCorr        = EnerPres
+
+; No constraints during minimisation: let every bond relax, including to
+; hydrogen. Constraints here can fight the minimiser.
+constraints     = none

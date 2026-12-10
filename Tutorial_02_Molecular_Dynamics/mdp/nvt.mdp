@@ -1,0 +1,77 @@
+; nvt.mdp - equilibration at constant volume and temperature
+;
+; PURPOSE
+; After minimisation the geometry is sane but the system has no velocities and
+; the solvent is in an artificial arrangement. This stage gives the atoms
+; velocities from a Maxwell-Boltzmann distribution at the target temperature
+; and lets the water relax around the solute.
+;
+; The protein and the ligand are held in place by position restraints. That is
+; the whole point of this stage: we want the SOLVENT to equilibrate around the
+; experimental structure, not the structure to drift while the solvent is
+; still badly arranged. Releasing the restraints too early is one of the most
+; common ways to lose a crystallographic binding mode in the first picoseconds
+; and then spend days wondering why.
+
+define          = -DPOSRES -DPOSRES_LIGAND   ; restrain protein and ligand
+
+integrator      = md            ; leap-frog
+dt              = 0.002         ; 2 fs - safe with h-bond constraints
+nsteps          = 50000         ; 100 ps
+
+; --- Output ----------------------------------------------------------------
+nstxout-compressed = 5000       ; trajectory every 10 ps
+nstenergy          = 500        ; energies every 1 ps: we need these to judge
+nstlog             = 500        ;   whether the stage actually converged
+compressed-x-grps  = System
+
+; --- Bond constraints ------------------------------------------------------
+; Constraining bonds to hydrogen removes the fastest vibrations (~10 fs
+; period) and is what makes a 2 fs timestep valid. Without it, dt must drop
+; to about 0.5 fs and everything takes four times as long.
+continuation            = no    ; first dynamics run: constrain the start
+constraint_algorithm    = lincs
+constraints             = h-bonds
+lincs_iter              = 1
+lincs_order             = 4
+
+; --- Neighbour searching ---------------------------------------------------
+cutoff-scheme   = Verlet
+nstlist         = 20            ; Verlet lists: GROMACS tunes this at runtime
+ns_type         = grid
+pbc             = xyz
+
+; --- Non-bonded ------------------------------------------------------------
+coulombtype     = PME
+pme_order       = 4
+fourierspacing  = 0.12
+rcoulomb        = 1.0
+vdwtype         = cutoff
+vdw-modifier    = potential-shift-verlet
+rvdw            = 1.0
+DispCorr        = EnerPres
+
+; --- Temperature coupling --------------------------------------------------
+; Two groups, because solute and solvent exchange energy with the thermostat
+; at different rates. Coupling them together lets the "hot solvent, cold
+; solute" artefact develop.
+; V-rescale is a stochastic velocity rescaling thermostat: unlike Berendsen it
+; generates a correct canonical ensemble, and unlike Nose-Hoover it has no
+; oscillation problem when starting far from equilibrium.
+tcoupl          = V-rescale
+tc-grps         = Protein_LIG Water_and_ions
+tau_t           = 0.1     0.1
+ref_t           = 300     300
+
+; --- Pressure --------------------------------------------------------------
+pcoupl          = no            ; constant volume in this stage
+
+; --- Velocities ------------------------------------------------------------
+gen_vel         = yes           ; draw from Maxwell-Boltzmann
+gen_temp        = 300
+gen_seed        = 20261209      ; fixed, so the run is reproducible
+
+; --- Centre-of-mass motion -------------------------------------------------
+comm-mode       = Linear
+nstcomm         = 100
+comm-grps       = Protein_LIG Water_and_ions

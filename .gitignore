@@ -1,0 +1,17 @@
+# Instructor material (answers to discussion questions) - never publish
+instructor/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Outputs generated when the notebooks run
+Tutorial_01_Docking/results/
+
+# GROMACS run artefacts
+*.trr
+*.cpt
+*.edr
+\#*#

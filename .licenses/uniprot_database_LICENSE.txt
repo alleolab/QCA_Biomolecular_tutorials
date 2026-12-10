@@ -1,0 +1,23 @@
+UniProt database access - user notification record
+==================================================
+
+Notified: 2026-12-10 (America/Sao_Paulo)
+
+The user was prominently advised to review the UniProt terms of use before
+relying on data retrieved from the UniProt Knowledgebase:
+
+  https://www.uniprot.org/help/license
+  https://www.uniprot.org/help/api_queries
+
+Notification text presented to the user:
+
+  "Aviso de licenca (UniProt): vou consultar a base UniProt. Convem verificar
+   os termos em https://www.uniprot.org/help/license e
+   https://www.uniprot.org/help/api_queries."
+
+Purpose of access in this project
+---------------------------------
+Retrieving the canonical human TYK2 sequence (UniProt P29597) in order to
+determine whether the seven sequence positions where PDB entry 4GIH differs
+from the workshop's prepared structure correspond to the wild-type residues or
+to engineered substitutions of the crystallisation construct.
