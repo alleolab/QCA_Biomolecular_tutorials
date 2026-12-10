@@ -109,6 +109,7 @@ Tutorial_01_Docking/
 │   ├── analysis.py                    affinity conversions, correlations with intervals
 │   ├── figures.py                     the didactic plots
 │   ├── fetch_data.py                  input retrieval with integrity checks
+│   ├── export_results.py              downloadable results bundle + PyMOL script
 │   └── build_notebook.py              regenerates the notebook
 ├── reference_results/
 │   ├── benchmark_log.md               every measurement behind the claims
@@ -116,8 +117,16 @@ Tutorial_01_Docking/
 │   └── series_hydrated.csv            full series, waters retained
 └── tests/
     ├── test_structures.py
-    └── test_ligands.py
+    ├── test_ligands.py
+    └── test_export_results.py
 ```
+
+Section 14 of the notebook writes `results/docking_results/` and zips it: the
+tables, the poses as one SDF per rank, the receptor, and `view_results.py`, a
+PyMOL session that loads the lot and adds `poses_of`, `only` and
+`figure_view`. In Colab the cell offers the zip as a download, which is how
+students get their work off the runtime before it is deleted. That directory
+is generated, so it is not in version control.
 
 The notebook is generated from `scripts/build_notebook.py`. Edit the script
 and re-run it rather than editing the `.ipynb` by hand, so prose and code stay

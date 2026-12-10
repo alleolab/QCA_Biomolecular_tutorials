@@ -1482,7 +1482,117 @@ for residue in sorted(set(contacts) | set(crystal_contacts), key=lambda t: t[0])
 # ==========================================================================
 md(r"""
 ---
-## 14. Guided discussion
+## 14. Taking the results with you
+
+Colab deletes everything when the runtime ends, including the poses you just
+produced. The cell below collects them into one directory and zips it, so the
+work survives the session and you can open it in PyMOL on your own machine.
+
+What goes in:
+
+```
+docking_results/
+    README.txt                      what each file is, and the exact settings
+    tables/
+        scores_by_ligand.csv        best score, RMSD and cost per ligand
+        poses_all_ranks.csv         every pose: rank, score, RMSD
+        series_full_reference.csv   all sixteen, for context
+    receptor/
+        receptor_hydrated.pdb       what was docked into
+        crystal_ligand.sdf          the experimental pose, the RMSD reference
+    poses/<ligand>/
+        <ligand>_rank01.sdf ...     one file per pose, best score first
+        <ligand>_all_poses.sdf      the same poses, one file, one per state
+        <ligand>_poses.pdbqt        raw Vina output, untouched
+    view_results.py                 a PyMOL session, ready to run
+```
+
+Two decisions in there worth naming. The poses are written **in rank order**,
+so the filenames carry Vina's own ordering and nothing downstream has to
+re-derive it; and the score and RMSD travel **inside** each SDF as properties,
+so a pose separated from its table still knows what it is.
+
+The raw `.pdbqt` is kept as well. It is the primary record: SDF is a
+convenience and a conversion, and if the two ever disagree, the `.pdbqt` is
+what Vina actually wrote.
+""")
+
+code(r'''
+import export_results as ex
+
+bundle = ex.export_bundle(
+    results,
+    out_dir=RESULTS / "docking_results",
+    receptor_pdb=build.pdb,
+    crystal_ligand=crystal_ligand,
+    config=CONFIG,
+    reference_csv=TUTORIAL / CONFIG["paths"]["reference_dir"] / "series_hydrated.csv",
+    receptor_note=(f"{CONFIG['system']['pdb_id']}, hydrogens added, "
+                   f"water policy: {CONFIG['receptor_preparation']['water_policy']}"),
+)
+print(ex.describe(bundle))
+
+archive = ex.make_zip(bundle)
+print(f"\narchive: {archive.name}  ({archive.stat().st_size/1024:.0f} kB)")
+''')
+
+code(r'''
+# Download it. In Colab this opens your browser's download prompt; running
+# locally there is nothing to download, so it just says where the files are.
+if IN_COLAB:
+    from google.colab import files
+    files.download(str(archive))
+    print("If the download does not start, your browser may be blocking it.")
+    print("The folder icon in the left sidebar lets you download it by hand:")
+    print(f"   {archive}")
+else:
+    print(f"results are in {bundle}")
+''')
+
+md(r"""
+### Opening the results in PyMOL
+
+Unzip the archive, then from inside the `docking_results` directory:
+
+```bash
+pymol view_results.py
+```
+
+Open-source PyMOL is enough; nothing in the script needs the paid build. If
+you prefer the graphical route, launch PyMOL and use **File → Run Script**.
+
+The script loads the prepared receptor as a semi-transparent cartoon, the
+binding-site residues as sticks, the retained waters as spheres, the
+experimental pose in yellow and every ligand's top-scoring pose in salmon. It
+then adds four commands to the PyMOL prompt:
+
+| command | what it does |
+|---|---|
+| `poses_of ejm_46` | loads all nine poses of one ligand as states — use the frame slider to step from rank 1 downwards |
+| `only ejm_46` | hides every other ligand |
+| `figure_view` | white background and ray-tracing settings for a figure |
+| `docking_help` | lists these again |
+
+To make a figure: orient the view with the mouse, run `figure_view`, then
+
+```
+ray 1600, 1200
+png my_figure.png, dpi=300
+```
+
+One habit worth forming now. A figure of a docked pose is a **hypothesis**
+rendered at high resolution, and it will look exactly as convincing as a
+crystal structure. Label it as a docked pose in the caption, and give the
+score and the RMSD to the reference whenever you have one. The notebook has
+just shown you a case where sixteen poses were right and the scores that
+ranked them were not: a picture cannot distinguish those two situations, so
+the caption has to.
+""")
+
+# ==========================================================================
+md(r"""
+---
+## 15. Guided discussion
 
 Work through these with your neighbour before looking at the answers in the
 instructor guide.
@@ -1520,7 +1630,7 @@ you want the simulation to tell you.
 
 md(r"""
 ---
-## 15. Optional exercises
+## 16. Optional exercises
 
 **A — Exhaustiveness.** Redock the crystal ligand at exhaustiveness 1, 2, 4, 8,
 16, 32 and plot wall time and top-pose RMSD against it. At what point does
@@ -1550,7 +1660,7 @@ and score.
 
 md(r"""
 ---
-## 16. Summary
+## 17. Summary
 
 What you did:
 
@@ -1596,7 +1706,7 @@ being summarised into an empirical term.
 
 md(r"""
 ---
-## 17. References
+## 18. References
 
 All verified at the time of writing.
 
