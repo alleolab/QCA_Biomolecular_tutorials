@@ -731,6 +731,73 @@ print(f"experimental range: {table['dG_exp_kcal_mol'].min():.2f} to "
 ''')
 
 md(r"""
+### The series as structures, not just as rows
+
+The table above is the series as numbers. Before docking anything, look at it
+as chemistry — it takes seconds and it is how you catch a wrong structure
+while it is still cheap to catch.
+
+Two representations, each answering a different question:
+
+* the **SMILES** string is the identity you can read, copy and search. It is
+  what you would paste into ChEMBL or PubChem to check a compound is the one
+  you think it is.
+* the **2D depiction** is the identity you can see. Drawn on a common
+  orientation, the whole series lines up and the one thing that varies between
+  the sixteen compounds — the acyl group on the pyridine nitrogen — stands out
+  immediately.
+
+Note that the depictions carry stereochemistry: the four compounds with
+stereocentres (`jmc_23`, `jmc_27`, `jmc_28`, `jmc_30`) are annotated with
+their R/S labels. That is the declared stereochemistry from the SDF, the same
+thing the InChI check above tested.
+""")
+
+code(r'''
+from rdkit.Chem import Draw
+from rdkit.Chem.Draw import rdMolDraw2D
+from rdkit.Chem import rdDepictor, rdFMCS
+
+# The SMILES, as text you can copy into a database search.
+display(pd.DataFrame([{"ligand": r.name,
+                       "dG_exp": r.affinity,
+                       "SMILES": r.smiles} for r in series]))
+
+# 2D depictions. Aligning every molecule to the scaffold the series shares
+# makes the comparison fair: what moves on the page is what actually differs.
+flat = [Chem.RemoveHs(Chem.Mol(r.mol)) for r in series]
+for mol in flat:
+    mol.RemoveAllConformers()          # 2D coordinates, not the docking geometry
+
+mcs = rdFMCS.FindMCS(flat, timeout=20, ringMatchesRingOnly=True,
+                     completeRingsOnly=True)
+scaffold = Chem.MolFromSmarts(mcs.smartsString)
+rdDepictor.Compute2DCoords(scaffold)
+for mol in flat:
+    rdDepictor.Compute2DCoords(mol)
+    try:
+        rdDepictor.GenerateDepictionMatching2DStructure(mol, scaffold)
+    except ValueError:
+        pass                            # no scaffold match: keep its own layout
+
+print(f"common scaffold: {mcs.numAtoms} atoms, {mcs.numBonds} bonds "
+      f"shared by all {len(flat)} compounds\n")
+
+options = Draw.rdMolDraw2D.MolDrawOptions()
+options.addStereoAnnotation = True      # label the R/S centres on the drawing
+
+display(Draw.MolsToGridImage(
+    flat, molsPerRow=4, subImgSize=(300, 260),
+    legends=[f"{r.name}   dG {r.affinity:+.2f} kcal/mol" for r in series],
+    highlightAtomLists=[mol.GetSubstructMatch(scaffold) for mol in flat],
+    drawOptions=options,
+))
+print("Highlighted: the shared scaffold. Unhighlighted: the substituent that")
+print("distinguishes each compound - and the only thing the experimental")
+print("affinities can be attributed to.")
+''')
+
+md(r"""
 ### What the experimental numbers are
 
 The `dG_exp` column holds standard binding free energies in kcal/mol, derived
@@ -841,6 +908,77 @@ print("The strict definition excludes amide C-N bonds (partial double-bond")
 print("character) and bonds to groups with three identical substituents such as")
 print("tert-butyl, where rotation changes nothing. Meeko's count is the one that")
 print("actually sets the dimensionality of Vina's search.")
+''')
+
+md(r"""
+### ▶ Your turn: inspect each prepared 3D structure
+
+These sixteen 3D structures are what will be docked. Everything from here on
+depends on them being right, so this is the last point at which an error is
+cheap to find.
+
+Pick a compound from the menu below. You get its 3D geometry, rotatable with
+the mouse, next to the identity and search-cost numbers for that same
+compound.
+
+What to look for, in roughly this order:
+
+* **hydrogens present?** Vina needs the polar ones to score hydrogen bonds. A
+  structure drawn without hydrogens here would mean `prepare_3d` failed
+  silently.
+* **geometry sensible?** Aromatic rings flat, amide groups planar, no atoms
+  passing through one another. MMFF minimisation normally guarantees this, but
+  it is worth one look.
+* **`ejm_46` differs on purpose.** It is the crystal ligand, so it keeps its
+  experimentally observed conformation rather than a generated one. Compare it
+  with any other compound: the generated conformers are relaxed in a vacuum,
+  with nothing holding them in a bound-like shape. That difference is exactly
+  what docking is about to search for.
+* **the stereocentres.** Select `jmc_23`, `jmc_27`, `jmc_28` or `jmc_30` —
+  the four compounds with two stereocentres each — and turn the substituted
+  cyclopropane towards you. The 3D arrangement should be the one the 2D wedges
+  declared, which is what the consistency check above asserted for all
+  sixteen.
+""")
+
+code(r'''
+# Click the menu to switch compound. Drag the structure to rotate it.
+import py3Dmol
+import ipywidgets as widgets
+from ipywidgets import interact
+
+def show_ligand_3d(ligand):
+    record = by_name[ligand]
+    mol3d = prepared_ligands[ligand]
+    torsions = docking.ligand_to_pdbqt(mol3d).n_active_torsions
+
+    origin = ("experimental crystal conformation (kept, not generated)"
+              if ligand == reference_name else
+              f"generated conformer, MMFF-minimised, seed "
+              f"{CONFIG['ligands']['conformer_seed']}")
+    print(f"{ligand}")
+    print(f"  SMILES         : {record.smiles}")
+    print(f"  InChIKey       : {record.inchikey}")
+    print(f"  formula        : {record.formula}   MW {record.mol_weight:.1f}")
+    print(f"  dG_exp         : {record.affinity:+.2f} kcal/mol")
+    print(f"  stereocentres  : {len(record.stereocentres)}")
+    print(f"  atoms in 3D    : {mol3d.GetNumAtoms()} "
+          f"({Chem.RemoveHs(mol3d).GetNumAtoms()} heavy, hydrogens added)")
+    print(f"  active torsions: {torsions}  (what Vina will search)")
+    print(f"  geometry       : {origin}")
+
+    view = py3Dmol.view(width=620, height=420)
+    view.addModel(Chem.MolToMolBlock(mol3d), "mol")
+    view.setStyle({"stick": {"radius": 0.14, "colorscheme": "cyanCarbon"},
+                   "sphere": {"radius": 0.28}})
+    view.setBackgroundColor("0xffffff")
+    view.zoomTo()
+    view.show()
+
+interact(show_ligand_3d,
+         ligand=widgets.Dropdown(options=[r.name for r in series],
+                                 value=reference_name,
+                                 description="compound:"));
 ''')
 
 # ==========================================================================
