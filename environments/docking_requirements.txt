@@ -40,6 +40,8 @@ pandas==3.1.2
 # --- figures and interactive 3D
 matplotlib==3.10.9
 py3Dmol==3.0.0
+# sliders for the interactive docking-box cell (pre-installed in Colab)
+ipywidgets>=7.7
 
 # --- configuration and notebook plumbing
 PyYAML>=6.0

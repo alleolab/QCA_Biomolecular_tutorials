@@ -161,6 +161,9 @@ code(r'''
 import subprocess, sys, platform
 
 PACKAGES = ["rdkit", "meeko", "gemmi", "py3Dmol", "pyyaml", "pandas", "scipy", "matplotlib"]
+# ipywidgets is deliberately NOT installed here: Colab ships a version its
+# frontend understands, and upgrading it breaks slider rendering. The import
+# check below confirms it is present.
 
 print(f"Python {platform.python_version()} on {platform.system()}")
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", *PACKAGES], check=True)
@@ -187,7 +190,8 @@ import importlib
 
 report, missing = [], []
 for module, label in [("rdkit", "RDKit"), ("meeko", "Meeko"), ("gemmi", "gemmi"),
-                      ("py3Dmol", "py3Dmol"), ("yaml", "PyYAML"),
+                      ("py3Dmol", "py3Dmol"), ("ipywidgets", "ipywidgets"),
+                      ("yaml", "PyYAML"),
                       ("pandas", "pandas"), ("scipy", "SciPy"),
                       ("matplotlib", "matplotlib"), ("numpy", "NumPy")]:
     try:
@@ -911,6 +915,85 @@ show_site(build.pdb, crystal_ligand, box, extra_waters=True).show()
 print("Cartoon: the kinase domain.  Sticks: binding-site residues.")
 print("Orange: the crystal ligand.  Blue spheres: the two retained waters.")
 print("Green box: the search space.")
+''')
+
+# ==========================================================================
+md(r"""
+### ▶ Your turn: move the box yourself
+
+The view above shows the box we justified by measurement. The sliders below let
+you place a box by hand, the way you would on a target with no crystal ligand
+to centre on, and see immediately what your choice costs.
+
+Each time you move a slider the three tests from the cell above are re-run on
+*your* box:
+
+* **clearance** — the smallest distance from any experimental pose to a box
+  face. Negative means a reference pose sticks out, so the correct answer is
+  outside the search space and Vina cannot find it, however long it searches.
+* **rotation** — the box side against the longest internal distance in the
+  series. A side below that span means the largest ligand cannot turn around.
+* **focus** — how much of the protein the box encloses. Volume is what you pay
+  for: a box twice as wide costs eight times the volume for the same answer.
+
+Two experiments worth doing before you move on:
+
+1. Shrink a side to 12 Å. Clearance goes negative — read which test fails
+   first, and ask yourself whether a docking run would have told you.
+2. Grow every side to 40 Å. Nothing *fails*, which is the point: a bad box can
+   look perfectly healthy. Only the focus number shows what you have done, and
+   with it you have quietly switched to blind docking.
+
+The sliders start at the measured values, so pressing nothing reproduces the
+box the rest of the notebook uses. Changing them here does **not** change the
+docking run: that always uses `CONFIG`, so your results stay reproducible.
+""")
+
+code(r'''
+# Interactive box placement. Drag a slider, then read the three tests.
+# (Rendering happens on release, not during the drag, to keep it responsive.)
+import ipywidgets as widgets
+from ipywidgets import interact
+
+MEASURED = st.Box(np.array(CONFIG["docking_box"]["center"], dtype=float),
+                  np.array(CONFIG["docking_box"]["size"], dtype=float))
+
+def explore_box(center_x, center_y, center_z, size_x, size_y, size_z):
+    trial = st.Box(np.array([center_x, center_y, center_z], dtype=float),
+                   np.array([size_x, size_y, size_z], dtype=float))
+    print(trial)
+
+    clear = min(trial.clearance(m.GetConformer().GetPositions())
+                for m in reference_poses.values())
+    n_atoms, n_residues, percent = st.box_protein_content(trial, protein)
+    verdict = "ok" if clear > 0 else "FAILS: a reference pose is outside the box"
+    print(f"  clearance to nearest face : {clear:+.2f} A   {verdict}")
+    rotates = "ok" if min(trial.size) > largest_span else \
+              f"FAILS: {largest} needs {largest_span:.2f} A to rotate"
+    print(f"  smallest box side         : {min(trial.size):.0f} A       {rotates}")
+    print(f"  protein enclosed          : {n_residues} residues "
+          f"({percent:.1f}% of atoms)")
+    print(f"  volume vs the measured box: {trial.volume / MEASURED.volume:.2f}x")
+
+    show_site(build.pdb, crystal_ligand, trial, extra_waters=True,
+              width=620, height=440).show()
+
+def _centre(value):
+    return widgets.FloatSlider(min=value - 12, max=value + 12, step=0.5,
+                               value=value, continuous_update=False,
+                               readout_format=".1f")
+
+def _side(value):
+    return widgets.IntSlider(min=10, max=40, step=1, value=int(value),
+                             continuous_update=False)
+
+interact(explore_box,
+         center_x=_centre(MEASURED.center[0]),
+         center_y=_centre(MEASURED.center[1]),
+         center_z=_centre(MEASURED.center[2]),
+         size_x=_side(MEASURED.size[0]),
+         size_y=_side(MEASURED.size[1]),
+         size_z=_side(MEASURED.size[2]));
 ''')
 
 # ==========================================================================
