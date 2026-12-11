@@ -123,6 +123,11 @@ def estimate(series: np.ndarray) -> Estimate:
     return Estimate(float(x.mean()), std, sem, n, n_eff, tau)
 
 
+# Below this many blocks, an SEM estimated from them is too noisy to say
+# anything about flatness: at 4 blocks its own relative uncertainty is 41%.
+MIN_BLOCKS_FOR_PLATEAU = 32
+
+
 def block_average(series: np.ndarray, max_blocks: int = 40) -> dict:
     """Standard error as a function of block size.
 
@@ -144,17 +149,36 @@ def block_average(series: np.ndarray, max_blocks: int = 40) -> dict:
         errors.append(float(blocks.std(ddof=1) / np.sqrt(n_blocks)))
 
     sizes_arr, errors_arr = np.array(sizes), np.array(errors)
+    counts_arr = n // np.maximum(sizes_arr, 1)
+
+    # How precise is each point on the curve? An SEM estimated from B blocks
+    # carries a relative uncertainty of about 1/sqrt(2(B-1)): 13% at 32
+    # blocks, but 41% at the 4 blocks the largest block sizes leave. Judging
+    # flatness against a fixed tolerance therefore calls a perfectly flat
+    # curve "still climbing" whenever the noisiest points happen to scatter -
+    # which, measured on independent data where a plateau certainly exists,
+    # happened about half the time.
+    #
+    # So the plateau is judged only where the curve is precise enough to be
+    # judged, and against that precision rather than a fixed percentage.
+    uncertainty = errors_arr / np.sqrt(2 * np.maximum(counts_arr - 1, 1))
+    reliable = counts_arr >= MIN_BLOCKS_FOR_PLATEAU
+
     plateau = False
     plateau_value = float("nan")
-    if len(errors_arr) >= 6:
-        # Compare the last third of the curve with the one before it: a
-        # plateau means the two agree within 10%.
-        third = max(2, len(errors_arr) // 3)
-        late, earlier = errors_arr[-third:], errors_arr[-2 * third: -third]
-        if len(earlier) and earlier.mean() > 0:
-            plateau = abs(late.mean() - earlier.mean()) / earlier.mean() < 0.10
-            plateau_value = float(late.mean())
+    if reliable.sum() >= 6:
+        region = errors_arr[reliable]
+        relative_noise = float(np.mean(
+            1.0 / np.sqrt(2 * np.maximum(counts_arr[reliable] - 1, 1))))
+        half = len(region) // 2
+        early, late = region[:half], region[half:]
+        if early.mean() > 0:
+            difference = abs(late.mean() - early.mean()) / early.mean()
+            plateau = bool(difference <= 2 * relative_noise)
+        plateau_value = float(late.mean())
+
     return {"block_sizes": sizes_arr, "sem": errors_arr,
+            "n_blocks": counts_arr, "sem_uncertainty": uncertainty,
             "plateau_reached": plateau, "plateau_sem": plateau_value,
             "naive_sem": float(x.std(ddof=1) / np.sqrt(n)) if n > 1 else float("nan")}
 
@@ -198,7 +222,47 @@ def detect_equilibration(series: np.ndarray, n_chunks: int = 10) -> dict:
 # Trajectory measurements
 # ==========================================================================
 
-def load_universe(tpr: str | Path, xtc: str | Path, *, check_pbc: bool = True):
+def restore_crystallographic_resids(universe, coordinates: str | Path) -> dict:
+    """Put the crystallographic residue numbers back, from a coordinate file.
+
+    A `.tpr` does not carry them. GROMACS numbers residues 1..N in the
+    topology, so `MDAnalysis.Universe(tpr, xtc)` reports the TYK2 kinase
+    domain as residues 1-288 even though every structure file, every figure
+    axis and Tutorial 01's binding-site list use the crystallographic
+    numbering, 890-1177.
+
+    Nothing fails when this is wrong. `resid 1041` simply selects no atoms,
+    a contact list comes back labelled with numbers that look plausible, and
+    a comparison against the docked site shows zero residues in common - all
+    without an error. So the numbering is restored here, from a `.gro` written
+    alongside the trajectory, and the transfer is checked before it is made.
+    """
+    import MDAnalysis as mda
+
+    reference = mda.Universe(str(coordinates))
+    if reference.residues.n_residues != universe.residues.n_residues:
+        raise ValueError(
+            f"{coordinates} has {reference.residues.n_residues} residues but "
+            f"the trajectory has {universe.residues.n_residues}: these are "
+            f"not the same system, so the numbering cannot be transferred."
+        )
+    if not np.array_equal(reference.residues.resnames,
+                          universe.residues.resnames):
+        raise ValueError(
+            f"{coordinates} and the trajectory disagree on residue names, so "
+            f"they are not the same system in the same order."
+        )
+
+    before = universe.select_atoms("protein").residues.resids
+    universe.residues.resids = reference.residues.resids
+    after = universe.select_atoms("protein").residues.resids
+    return {"source": str(coordinates), "n_residues": len(after),
+            "protein_first": int(after[0]), "protein_last": int(after[-1]),
+            "changed": not np.array_equal(before, after)}
+
+
+def load_universe(tpr: str | Path, xtc: str | Path, *, check_pbc: bool = True,
+                  resids_from: str | Path | None = None):
     """Open a trajectory, refusing one whose protein is split across the box.
 
     During a simulation GROMACS wraps molecules into the box, so a protein
@@ -250,6 +314,27 @@ def load_universe(tpr: str | Path, xtc: str | Path, *, check_pbc: bool = True):
                 f"'post' stage.\n\n"
                 f"Pass check_pbc=False only if you know the selection you are "
                 f"analysing is unaffected."
+            )
+
+    # Residue numbering: see restore_crystallographic_resids. Unless told
+    # otherwise, look for a .gro written beside the trajectory.
+    candidates = ([Path(resids_from)] if resids_from is not None else
+                  [Path(xtc).with_suffix(".gro"),
+                   Path(xtc).parent / "md.gro",
+                   Path(xtc).parent / "npt.gro"])
+    for candidate in candidates:
+        if candidate.is_file():
+            restore_crystallographic_resids(universe, candidate)
+            break
+    else:
+        first = universe.select_atoms("protein").residues
+        if first.n_residues and first.resids[0] == 1:
+            print(
+                "WARNING: residue numbering runs from 1, not the "
+                "crystallographic 890-1177, and no .gro was found beside the "
+                "trajectory to restore it from. Selections such as "
+                "'resid 1041' will match nothing. Pass resids_from=<file.gro> "
+                "to load_universe."
             )
     return universe
 
@@ -373,61 +458,154 @@ def protein_ligand_contacts(universe, *, ligand: str = "resname LIG",
     return {"contacts": rows, "n_frames": n_frames, "cutoff": cutoff}
 
 
-def hydrogen_bonds(universe, *, ligand: str = "resname LIG") -> dict:
-    """Protein-ligand hydrogen bonds, counted per frame and per donor-acceptor pair."""
+def polar_selections(universe, region: str) -> dict:
+    """Donor, hydrogen and acceptor selections, defined by chemistry not charge.
+
+    MDAnalysis's `guess_hydrogens` keeps hydrogens whose partial charge exceeds
+    0.3 e. In ff14SB the **backbone amide hydrogen carries 0.272 e**, so it
+    falls below that threshold and every protein N-H disappears from the
+    donor list. The analysis then runs, reports a number, and silently cannot
+    see any hydrogen bond the protein donates - which for a kinase hinge
+    binder is most of the interesting ones.
+
+    A polar hydrogen is one bonded to nitrogen or oxygen. That is the
+    definition used here, read from the bonds in the `.tpr`, and it does not
+    depend on a force field's charge conventions. Masses identify the heavy
+    atoms (N 14.01, O 16.00) without relying on atom-type names, which differ
+    between the protein (ff14SB: N, O) and the ligand (GAFF2: ns, nb, o).
+    """
+    heavy = f"{region} and mass 13.5 to 16.5"
+    return {
+        "hydrogens": f"{region} and mass 0.9 to 1.2 and bonded ({heavy})",
+        "donors": f"{heavy} and bonded ({region} and mass 0.9 to 1.2)",
+        "acceptors": heavy,
+    }
+
+
+def hydrogen_bonds(universe, *, ligand: str = "resname LIG",
+                   d_a_cutoff: float = 3.5,
+                   angle_cutoff: float = 150.0,
+                   angle_sensitivity: tuple = (120.0, 130.0, 140.0, 150.0)) -> dict:
+    """Protein-ligand hydrogen bonds, counted per frame and per donor-acceptor pair.
+
+    `angle_sensitivity` repeats the count at other angular criteria. That is
+    not padding: for this system the hinge hydrogen bonds sit almost exactly
+    at the conventional 150 degree cutoff, so the occupancy you report is
+    decided as much by the criterion as by the trajectory. A single number
+    would hide that.
+    """
     from MDAnalysis.analysis.hydrogenbonds import HydrogenBondAnalysis
 
-    analysis = HydrogenBondAnalysis(
-        universe,
-        between=[ligand, "protein"],
-        d_a_cutoff=3.5,            # donor-acceptor distance
-        d_h_a_angle_cutoff=150.0,  # a geometric criterion, not just distance
-    )
-    analysis.hydrogens_sel = analysis.guess_hydrogens("protein or " + ligand)
-    analysis.acceptors_sel = analysis.guess_acceptors("protein or " + ligand)
-    analysis.run()
+    region = f"(protein or {ligand})"
+    selections = polar_selections(universe, region)
 
+    def run_at(angle):
+        analysis = HydrogenBondAnalysis(
+            universe,
+            between=[ligand, "protein"],
+            donors_sel=selections["donors"],
+            hydrogens_sel=selections["hydrogens"],
+            acceptors_sel=selections["acceptors"],
+            d_a_cutoff=d_a_cutoff,
+            d_h_a_angle_cutoff=angle,
+        )
+        analysis.run()
+        return analysis
+
+    analysis = run_at(angle_cutoff)
     per_frame = analysis.count_by_time()
+
+    sensitivity = {}
+    for angle in angle_sensitivity:
+        if angle == angle_cutoff:
+            sensitivity[angle] = float(per_frame.mean())
+        else:
+            sensitivity[angle] = float(run_at(angle).count_by_time().mean())
+
     return {"per_frame": per_frame,
             "estimate": estimate(per_frame.astype(float)),
             "by_type": analysis.count_by_type(),
-            "criteria": "d(D-A) <= 3.5 A and angle(D-H...A) >= 150 deg"}
+            "n_donors": universe.select_atoms(selections["donors"]).n_atoms,
+            "n_polar_hydrogens": universe.select_atoms(selections["hydrogens"]).n_atoms,
+            "angle_sensitivity": sensitivity,
+            "criteria": (f"d(D-A) <= {d_a_cutoff} A and "
+                         f"angle(D-H...A) >= {angle_cutoff} deg")}
 
 
-def crystallographic_water_survival(universe, *, waters: list[int],
-                                    ligand: str = "resname LIG",
-                                    cutoff: float = 3.5) -> dict:
-    """Did the structural waters stay in the site?
+def bridging_waters(universe, *, ligand: str = "resname LIG",
+                    cutoff: float = 3.5,
+                    track_resids: list[int] | None = None) -> dict:
+    """Waters that bridge the ligand to the protein, frame by frame.
 
-    Tutorial 01 found that two crystallographic waters were essential to
-    reproducing the binding mode by docking, where they were part of a rigid
-    receptor. Here water is explicit and free to leave, so the question
-    becomes a measurement: does a water molecule remain bridging the ligand
-    and the protein, and is it the same molecule throughout?
+    Tutorial 01 kept two crystallographic waters because docking could not
+    reproduce the binding mode without them, in a model where the receptor
+    and its waters were rigid. Here water is explicit and free to leave, so
+    the claim becomes testable - but only if the right thing is measured.
 
-    We report occupancy by position rather than by identity, because water
-    exchange is normal and expected - a site can stay hydrated while the
-    individual molecule occupying it is replaced many times.
+    **Counting waters near the ligand is not that measurement.** A partly
+    exposed ligand has a dozen waters within 3.5 A of it at any instant,
+    almost all of them bulk solvent passing by. What Tutorial 01 relied on is
+    a water simultaneously in contact with the ligand *and* the protein, so
+    that is what is counted here.
+
+    A note on identity, because it is an easy and invisible mistake: the
+    crystallographic water numbering does **not** survive into the
+    simulation. `gmx pdb2gmx` and `gmx solvate` renumber every water
+    sequentially, so the SOL residue numbered 1340 in the trajectory is an
+    arbitrary bulk water, not crystallographic water 1340. Selecting by those
+    ids yields plausible-looking numbers about the wrong molecules. Pass
+    `track_resids` only with ids in *simulation* numbering.
+
+    Occupancy is reported by position rather than identity: exchange is
+    normal, and a site can stay occupied while the molecule in it is
+    replaced many times.
     """
     from MDAnalysis.lib.distances import distance_array
 
     ligand_group = _require(universe, ligand, "the ligand")
-    water_oxygens = universe.select_atoms("resname SOL and name OW")
-    if water_oxygens.n_atoms == 0:
-        water_oxygens = universe.select_atoms("resname SOL and type O")
+    protein = _require(universe, "protein", "the protein")
+    oxygens = universe.select_atoms("resname SOL and name OW")
+    if oxygens.n_atoms == 0:
+        oxygens = universe.select_atoms("resname SOL and type O")
 
-    occupied, n_frames = [], 0
+    bridging, near_ligand, tracked = [], [], []
+    tracked_group = None
+    if track_resids:
+        selection = " or ".join(f"resid {r}" for r in track_resids)
+        tracked_group = universe.select_atoms(f"resname SOL and ({selection}) and name OW")
+
+    n_frames = 0
     for _ in universe.trajectory:
         n_frames += 1
-        distances = distance_array(water_oxygens.positions, ligand_group.positions,
-                                   box=universe.dimensions)
-        occupied.append(int(np.sum(np.any(distances <= cutoff, axis=1))))
+        to_ligand = distance_array(oxygens.positions, ligand_group.positions,
+                                   box=universe.dimensions).min(axis=1)
+        close_to_ligand = to_ligand <= cutoff
+        near_ligand.append(int(close_to_ligand.sum()))
 
-    counts = np.array(occupied, dtype=float)
-    return {"n_bridging_waters_per_frame": counts,
-            "estimate": estimate(counts),
-            "n_frames": n_frames, "cutoff": cutoff,
-            "crystallographic_ids": waters}
+        if close_to_ligand.any():
+            candidates = oxygens[close_to_ligand]
+            to_protein = distance_array(candidates.positions, protein.positions,
+                                        box=universe.dimensions).min(axis=1)
+            bridging.append(int(np.sum(to_protein <= cutoff)))
+        else:
+            bridging.append(0)
+
+        if tracked_group is not None and tracked_group.n_atoms:
+            d = distance_array(tracked_group.positions, ligand_group.positions,
+                               box=universe.dimensions).min(axis=1)
+            tracked.append(d)
+
+    counts = np.array(bridging, dtype=float)
+    result = {"n_bridging_per_frame": counts,
+              "n_near_ligand_per_frame": np.array(near_ligand, dtype=float),
+              "estimate": estimate(counts),
+              "occupancy_at_least_one": float(np.mean(counts >= 1)),
+              "occupancy_at_least_two": float(np.mean(counts >= 2)),
+              "n_frames": n_frames, "cutoff": cutoff}
+    if tracked:
+        result["tracked_distances_A"] = np.array(tracked)
+        result["tracked_resids"] = list(track_resids)
+    return result
 
 
 def radius_of_gyration(universe, *, selection: str = "protein") -> dict:

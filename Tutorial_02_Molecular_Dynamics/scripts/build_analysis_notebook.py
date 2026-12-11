@@ -423,7 +423,27 @@ plt.show()
 try:
     hb = amd.hydrogen_bonds(universe, ligand="resname LIG")
     print(f"criteria: {hb['criteria']}")
+    print(f"donors found: {hb['n_donors']}, "
+          f"polar hydrogens: {hb['n_polar_hydrogens']}")
     print(f"hydrogen bonds per frame: {hb['estimate']}")
+    print()
+    print("Which pairs, and how often:")
+    n_frames_hb = len(hb["per_frame"])
+    for donor, acceptor, count in hb["by_type"]:
+        print(f"   {donor:<12} -> {acceptor:<12} "
+              f"{100 * int(count) / n_frames_hb:5.0f}% of frames")
+    print()
+    print("Occupancy against the angular criterion:")
+    for angle, mean_count in sorted(hb["angle_sensitivity"].items()):
+        print(f"   angle >= {angle:3.0f} deg : {mean_count:.2f} bonds per frame")
+    print()
+    print("Read that table before quoting any single occupancy. The hinge")
+    print("hydrogen bonds in this system sit almost exactly at the")
+    print("conventional 150 deg cutoff, so the number halves or doubles")
+    print("depending on a convention, not on the physics. The distances say")
+    print("the contact is there essentially all the time; the angles say it")
+    print("is bent. Both are true, and only reporting the criterion makes")
+    print("the occupancy meaningful.")
 except Exception as exc:
     print(f"hydrogen-bond analysis unavailable: {type(exc).__name__}: {exc}")
     print()
@@ -455,33 +475,58 @@ look transient.
 
     b.code(r"""
 # The two waters Tutorial 01 retained, by crystallographic residue id.
-CRYSTAL_WATERS = [1340, 1325]
-waters = amd.crystallographic_water_survival(
-    universe, waters=CRYSTAL_WATERS, ligand="resname LIG", cutoff=3.5)
-counts = waters["n_bridging_waters_per_frame"]
+# Does a water still bridge the ligand to the protein, as Tutorial 01
+# assumed when it kept two crystallographic waters in the rigid receptor?
+#
+# Note what is NOT being asked. Counting waters near the ligand answers a
+# different and much easier question: a partly exposed ligand always has a
+# dozen waters within 3.5 A, nearly all of them bulk solvent in transit. A
+# bridging water is one in contact with the ligand AND the protein at the
+# same instant.
+#
+# And the crystallographic ids do not survive: pdb2gmx and solvate renumber
+# every water, so "resid 1340" in this trajectory is not crystallographic
+# water 1340. Occupancy is therefore measured by position, not identity.
+waters = amd.bridging_waters(universe, ligand="resname LIG", cutoff=3.5)
+counts = waters["n_bridging_per_frame"]
+near = waters["n_near_ligand_per_frame"]
 
-print(f"Waters within {waters['cutoff']} A of the ligand, per frame")
+print(f"Waters bridging ligand and protein (both within {waters['cutoff']} A)")
 print(f"   {waters['estimate']}")
 print()
-print(f"   frames with at least one : {100 * np.mean(counts >= 1):.0f}%")
-print(f"   frames with at least two : {100 * np.mean(counts >= 2):.0f}%")
-print(f"   maximum observed         : {int(counts.max())}")
+print(f"   frames with at least one bridge : {100 * waters['occupancy_at_least_one']:.0f}%")
+print(f"   frames with at least two        : {100 * waters['occupancy_at_least_two']:.0f}%")
+print(f"   maximum observed                : {int(counts.max())}")
 print()
-if np.mean(counts >= 1) > 0.9:
-    print("   The hydration of the site persists under explicit-solvent")
-    print("   dynamics. Tutorial 01's decision to retain those waters is")
-    print("   supported by a method that could have contradicted it.")
+print(f"   for comparison, waters merely near the ligand: "
+      f"{near.mean():.1f} per frame")
+print("   - the gap between the two is the solvent that is just passing by.")
+print()
+if waters["occupancy_at_least_one"] > 0.9:
+    print("   A water bridge is present essentially throughout. Tutorial 01")
+    print("   kept those waters on docking evidence alone, with no dynamics")
+    print("   to appeal to; explicit solvent, free to leave, keeps the site")
+    print("   bridged. The decision survives a test that could have")
+    print("   contradicted it.")
+    print()
+    print("   One limit worth stating: this says the SITE stays bridged, not")
+    print("   that the original molecules stayed. Water exchanges, and this")
+    print("   measurement cannot tell a resident water from a succession of")
+    print("   visitors - by design, because occupancy is what mattered to the")
+    print("   docking result.")
 else:
-    print("   The site dehydrates during the simulation. That would be a real")
-    print("   result worth pursuing - but first check that the trajectory is")
-    print("   long enough and that the transient is excluded.")
+    print("   The site loses its water bridge during the simulation. That")
+    print("   would be a real result worth pursuing - but first check that")
+    print("   the trajectory is long enough and the transient excluded.")
 
 fig, ax = plt.subplots(figsize=(7.4, 3.6))
-ax.plot(np.arange(len(counts)) * dt_ps / 1000, counts, color=ROLE["raw"],
-        lw=1.0, drawstyle="steps-post")
-ax.axhline(counts.mean(), color=ROLE["reference"], ls="--", lw=1.4,
-           label=f"mean {counts.mean():.2f}")
-ax.set_xlabel("time (ns)"); ax.set_ylabel("bridging waters")
+time_ns = np.arange(len(counts)) * dt_ps / 1000
+ax.plot(time_ns, near, color=ROLE["neutral"], lw=0.8, alpha=0.55,
+        drawstyle="steps-post", label=f"near the ligand (mean {near.mean():.1f})")
+ax.plot(time_ns, counts, color=ROLE["raw"], lw=1.0, drawstyle="steps-post",
+        label=f"bridging (mean {counts.mean():.2f})")
+ax.axhline(counts.mean(), color=ROLE["reference"], ls="--", lw=1.4)
+ax.set_xlabel("time (ns)"); ax.set_ylabel("water molecules")
 ax.set_title("Hydration of the binding site over time")
 ax.legend(frameon=False, fontsize=8)
 save_figure(fig, "water_occupancy", outdir=FIGURES)

@@ -145,12 +145,21 @@ Tutorial_02_Molecular_Dynamics/
 │   ├── overnight.sh                 unattended rebuild + long run
 │   ├── analysis_md.py               measurements, and the statistics
 │   └── build_notebook.py            regenerates the notebooks
+├── tests/
+│   ├── test_statistics.py           correlation, error bars, equilibration
+│   └── test_selections.py           polar-atom selection for hydrogen bonds
 ├── topology/                        generated: ligand and system topologies
 ├── run/                             generated: the teaching trajectory
 ├── run_reference/                   generated: the long reference trajectory
 └── reference_results/
     └── gromacs_benchmark.md         every measurement, with its conditions
 ```
+
+Run the tests with `python -m pytest tests/ -v`: 37 where MDAnalysis is
+installed, 27 elsewhere (the selection tests skip). They cover the parts
+that can be wrong without being obvious — an error bar that ignores
+correlation, a plateau criterion fooled by its own noise, a polar hydrogen
+dropped because of a charge threshold. None of them needs a trajectory.
 
 ---
 
