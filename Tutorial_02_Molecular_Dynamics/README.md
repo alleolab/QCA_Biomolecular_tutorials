@@ -152,7 +152,9 @@ Tutorial_02_Molecular_Dynamics/
 │   ├── test_merge_topology.py       force-field mixing, residue numbering
 │   ├── test_prepare_protein.py      construct reversion, displaced waters
 │   └── test_export_trajectory.py    the generated PyMOL script
-├── topology/                        generated: ligand and system topologies
+├── topology/                        the built system, with its own README
+│   ├── LIG.acpype/                  what acpype and antechamber produced
+│   └── system/                      structures and topologies, step by step
 ├── run/                             generated: the teaching trajectory
 ├── run_reference/                   generated: the long reference trajectory
 └── reference_results/

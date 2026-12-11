@@ -17,7 +17,13 @@ Tutorial_02_Molecular_Dynamics/results/
 Tutorial_02_Molecular_Dynamics/figures/
 Tutorial_02_Molecular_Dynamics/run/
 Tutorial_02_Molecular_Dynamics/run_reference/
-Tutorial_02_Molecular_Dynamics/topology/
+
+# topology/ IS versioned: the built system is teaching material, read in
+# class. Only the parts of it that are large, binary or rebuilt in seconds
+# are left out.
+Tutorial_02_Molecular_Dynamics/topology/**/*.tpr
+Tutorial_02_Molecular_Dynamics/topology/**/*.pkl
+Tutorial_02_Molecular_Dynamics/topology/system/index.ndx
 
 # GROMACS run artefacts
 *.trr

@@ -1,0 +1,78 @@
+============================================================================
+| ACPYPE: AnteChamber PYthon Parser interfacE v. 2023.10.27 (c) 2026 AWSdS |
+============================================================================
+DEBUG: CLI: -i LIG.mol2 -c bcc -n 0 -a gaff2 -b LIG -o gmx
+DEBUG: Python Version 3.11.17 (main, Oct 7 2026, 00:02:24) [GCC 15.3.0]
+DEBUG: Max execution time tolerance is 3h
+DEBUG: /home/valter/MCM_QCA_2026/leonardo/QCA_Biomolecular_tutorials/env/gmx/bin/antechamber -dr no -i LIG.mol2 -fi mol2 -o tmp -fo ac -pf y
+DEBUG: Info: The atom type is set to gaff; the options available to the -at flag are
+ gaff, gaff2, amber, bcc, abcg2, and sybyl.
+
+
+DEBUG: setResNameCheckCoords done
+DEBUG: Net charge drift '0.000000'
+==> ... charge set to 0
+==> Executing Antechamber...
+DEBUG: /home/valter/MCM_QCA_2026/leonardo/QCA_Biomolecular_tutorials/env/gmx/bin/antechamber -dr no -i LIG.mol2 -fi mol2 -o LIG_bcc_gaff2.mol2 -fo mol2 -c bcc -nc 0 -m 1 -s 2 -df 2 -at gaff2 -pf n 
+DEBUG: No file left to be removed
+==> * Antechamber OK *
+DEBUG: /home/valter/MCM_QCA_2026/leonardo/QCA_Biomolecular_tutorials/env/gmx/bin/parmchk2 -i LIG_bcc_gaff2.mol2 -f mol2 -o LIG_AC.frcmod -s 2
+==> * Parmchk OK *
+DEBUG: No crd or prm files left to be removed
+==> Executing Tleap...
+DEBUG: /home/valter/MCM_QCA_2026/leonardo/QCA_Biomolecular_tutorials/env/gmx/bin/tleap -f tleap.in
+DEBUG: ++++++++++start_quote+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+DEBUG: Checking 'UNL'....
+Checking parameters for unit 'UNL'.
+Checking for bond parameters.
+Checking for angle parameters.
+Unit is OK.
+DEBUG: ++++++++++end_quote+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+==> * Tleap OK *
+==> Removing temporary files...
+DEBUG: prmtop and inpcrd files loaded
+DEBUG: basename defined = 'LIG'
+DEBUG: getCoords done
+DEBUG: getABCOEFs done
+DEBUG: atom name 'Cl' HAS to be all UPPERCASE... Applying this here.
+DEBUG: atom name 'Cl1' HAS to be all UPPERCASE... Applying this here.
+DEBUG: charge to be balanced: total 0.0000000033
+DEBUG: balanceCharges done
+DEBUG: Balanced TotalCharge -0.0000000000
+DEBUG: PBC = None
+DEBUG: getAtoms done
+DEBUG: getBonds done
+DEBUG: getAngles done
+DEBUG: getDihedrals done
+==> Using OpenBabel v.3.2.1
+
+==> Writing GROMACS files
+
+==> Disambiguating lower and uppercase atomtypes in GMX top file, even if identical.
+
+DEBUG: writing GRO file
+DEBUG: Box size estimated
+DEBUG: writing POSRE file
+DEBUG: atomTypes 11
+DEBUG: GMX atomtypes done
+DEBUG: atoms 36
+DEBUG: GMX atoms done
+DEBUG: bonds 38
+DEBUG: GMX bonds done
+DEBUG: atomPairs 76
+DEBUG: GMX pairs done
+DEBUG: angles 64
+DEBUG: GMX angles done
+DEBUG: setProperDihedralsCoef done
+DEBUG: properDihedralsCoefRB 94
+DEBUG: properDihedralsAlphaGamma 0
+DEBUG: properDihedralsGmx45 98
+==> Writing GMX dihedrals for GMX 4.5 and higher.
+
+DEBUG: GMX special proper dihedrals done
+DEBUG: improperDihedrals 15
+DEBUG: GMX improper dihedrals done
+==> Writing pickle file LIG.pkl
+==> Removing temporary files...
+Total time of execution: 1m 56s
+DEBUG: No tmp folder left to be removed

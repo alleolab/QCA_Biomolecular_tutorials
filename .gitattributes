@@ -12,3 +12,10 @@
 *.sdf -text
 *.pdbqt -text
 *.xtc binary
+
+# The built system is read by GROMACS on Linux. A CRLF checkout on Windows
+# would travel back to a cluster through scp and break parsing - which has
+# already happened once, to overnight.sh - so every text file under
+# topology/ is checked out with LF whatever the platform. text=auto still
+# leaves genuinely binary files alone.
+Tutorial_02_Molecular_Dynamics/topology/** text=auto eol=lf

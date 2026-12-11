@@ -1,0 +1,269 @@
+               :-) GROMACS - gmx pdb2gmx, 2026.3-conda_forge (-:
+
+Executable:   /home/valter/MCM_QCA_2026/leonardo/QCA_Biomolecular_tutorials/env/gmx2026/bin.AVX2_256/gmx
+Data prefix:  /home/valter/MCM_QCA_2026/leonardo/QCA_Biomolecular_tutorials/env/gmx2026
+Working dir:  /home/valter/MCM_QCA_2026/leonardo/QCA_Biomolecular_tutorials/Tutorial_02_Molecular_Dynamics/topology/system
+Command line:
+  gmx pdb2gmx -f protein_waters.pdb -o protein_processed.gro -p topol_protein.top -i posre.itp -ff amber14sb -water tip3p -ignh -his -ter
+
+Opening force field file /home/valter/MCM_QCA_2026/leonardo/QCA_Biomolecular_tutorials/env/gmx2026/share/gromacs/top/amber14sb.ff/aminoacids.r2b
+there were 0 atoms with zero occupancy and 6 atoms with          occupancy unequal to one (out of 2465 atoms). Check your pdb file.
+Opening force field file /home/valter/MCM_QCA_2026/leonardo/QCA_Biomolecular_tutorials/env/gmx2026/share/gromacs/top/amber14sb.ff/atomtypes.atp
+Opening force field file /home/valter/MCM_QCA_2026/leonardo/QCA_Biomolecular_tutorials/env/gmx2026/share/gromacs/top/amber14sb.ff/aminoacids.rtp
+Opening force field file /home/valter/MCM_QCA_2026/leonardo/QCA_Biomolecular_tutorials/env/gmx2026/share/gromacs/top/amber14sb.ff/aminoacids.hdb
+Opening force field file /home/valter/MCM_QCA_2026/leonardo/QCA_Biomolecular_tutorials/env/gmx2026/share/gromacs/top/amber14sb.ff/aminoacids.n.tdb
+Opening force field file /home/valter/MCM_QCA_2026/leonardo/QCA_Biomolecular_tutorials/env/gmx2026/share/gromacs/top/amber14sb.ff/aminoacids.c.tdb
+Using the Amber14sb force field in directory amber14sb.ff
+
+going to rename amber14sb.ff/aminoacids.r2b
+Reading protein_waters.pdb...
+Read '', 2465 atoms
+
+Analyzing pdb file
+Splitting chemical chains based on TER records or chain id changing.
+
+There are 1 chains and 1 blocks of water and 406 residues with 2465 atoms
+
+  chain  #res #atoms
+
+  1 'A'   288   2347  
+
+  2 ' '   118    118  (only water)
+
+there were 0 atoms with zero occupancy and 6 atoms with          occupancy unequal to one (out of 2465 atoms). Check your pdb file.
+
+Reading residue database... (Amber14sb)
+
+Processing chain 1 'A' (2347 atoms, 288 residues)
+Which HISTIDINE type do you want for residue 4
+0. H on ND1 only (HID)
+1. H on NE2 only (HIE)
+2. H on ND1 and NE2 (HIP)
+3. Coupled to Heme (HIS1)
+
+Type a number:Which HISTIDINE type do you want for residue 18
+0. H on ND1 only (HID)
+1. H on NE2 only (HIE)
+2. H on ND1 and NE2 (HIP)
+3. Coupled to Heme (HIS1)
+
+Type a number:Which HISTIDINE type do you want for residue 51
+0. H on ND1 only (HID)
+1. H on NE2 only (HIE)
+2. H on ND1 and NE2 (HIP)
+3. Coupled to Heme (HIS1)
+
+Type a number:Which HISTIDINE type do you want for residue 67
+0. H on ND1 only (HID)
+1. H on NE2 only (HIE)
+2. H on ND1 and NE2 (HIP)
+3. Coupled to Heme (HIS1)
+
+Type a number:Which HISTIDINE type do you want for residue 69
+0. H on ND1 only (HID)
+1. H on NE2 only (HIE)
+2. H on ND1 and NE2 (HIP)
+3. Coupled to Heme (HIS1)
+
+Type a number:Which HISTIDINE type do you want for residue 104
+0. H on ND1 only (HID)
+1. H on NE2 only (HIE)
+2. H on ND1 and NE2 (HIP)
+3. Coupled to Heme (HIS1)
+
+Type a number:Which HISTIDINE type do you want for residue 126
+0. H on ND1 only (HID)
+1. H on NE2 only (HIE)
+2. H on ND1 and NE2 (HIP)
+3. Coupled to Heme (HIS1)
+
+Type a number:Which HISTIDINE type do you want for residue 129
+0. H on ND1 only (HID)
+1. H on NE2 only (HIE)
+2. H on ND1 and NE2 (HIP)
+3. Coupled to Heme (HIS1)
+
+Type a number:Which HISTIDINE type do you want for residue 132
+0. H on ND1 only (HID)
+1. H on NE2 only (HIE)
+2. H on ND1 and NE2 (HIP)
+3. Coupled to Heme (HIS1)
+
+Type a number:Which HISTIDINE type do you want for residue 163
+0. H on ND1 only (HID)
+1. H on NE2 only (HIE)
+2. H on ND1 and NE2 (HIP)
+3. Coupled to Heme (HIS1)
+
+Type a number:Which HISTIDINE type do you want for residue 208
+0. H on ND1 only (HID)
+1. H on NE2 only (HIE)
+2. H on ND1 and NE2 (HIP)
+3. Coupled to Heme (HIS1)
+
+Type a number:Which HISTIDINE type do you want for residue 257
+0. H on ND1 only (HID)
+1. H on NE2 only (HIE)
+2. H on ND1 and NE2 (HIP)
+3. Coupled to Heme (HIS1)
+
+Type a number:Which HISTIDINE type do you want for residue 284
+0. H on ND1 only (HID)
+1. H on NE2 only (HIE)
+2. H on ND1 and NE2 (HIP)
+3. Coupled to Heme (HIS1)
+
+Type a number:9 out of 9 lines of specbond.dat converted successfully
+Special Atom Distance matrix:
+                 HISD893 HISD907  CYS915  MET926  CYS936 HISD940 HISD956
+                   NE235  NE2155   SG218   SD299   SG369  NE2399  NE2541
+ HISD907  NE2155   3.077
+  CYS915   SG218   1.520   3.011
+  MET926   SD299   2.031   2.787   0.693
+  CYS936   SG369   2.619   0.954   2.760   2.750
+ HISD940  NE2399   3.022   0.739   3.143   3.066   0.456
+ HISD956  NE2541   3.070   2.491   2.921   2.522   3.068   3.102
+ HISD958  NE2560   3.193   2.613   2.743   2.237   3.201   3.255   0.608
+  CYS965   SG616   1.320   1.866   1.916   2.033   1.633   1.934   2.191
+  CYS966   SG622   0.876   2.288   1.379   1.734   1.791   2.209   2.824
+  MET978   SD715   1.938   1.500   1.723   1.504   1.648   1.868   1.700
+ HISD993  NE2844   3.572   2.885   2.315   1.644   3.262   3.390   2.617
+ CYS1008   SG956   3.910   2.351   3.502   2.967   3.173   3.078   1.140
+ MET1011   SD976   3.282   1.632   3.068   2.638   2.406   2.327   1.033
+HISE1015 NE21012   3.579   1.759   3.532   3.144   2.569   2.421   1.262
+HISD1018 NE21036   3.561   2.442   3.919   3.670   3.031   2.925   1.510
+HISE1021 NE21066   2.931   1.166   2.713   2.333   1.882   1.842   1.358
+HISD1052 NE21303   4.096   2.251   4.564   4.368   2.801   2.544   2.630
+ CYS1072  SG1478   4.159   1.456   4.055   3.671   2.380   2.065   2.316
+HISE1097 NE21697   4.365   2.917   3.340   2.662   3.587   3.566   2.493
+ CYS1098  SG1703   3.794   2.022   2.937   2.332   2.700   2.663   2.194
+ MET1119  SD1858   5.545   2.477   5.260   4.893   3.099   2.687   4.263
+ CYS1140  SG2032   4.917   2.991   4.139   3.494   3.843   3.704   2.482
+ CYS1142  SG2045   5.685   3.701   4.895   4.237   4.581   4.410   3.099
+HISD1146 NE22083   5.620   3.455   4.973   4.348   4.377   4.164   2.955
+ MET1148  SD2098   4.652   2.566   3.985   3.375   3.447   3.286   2.248
+ CYS1151  SG2122   4.452   2.398   4.033   3.487   3.314   3.130   1.806
+HISD1173 NE22308   4.198   3.382   3.444   2.819   4.067   4.078   1.662
+                 HISD958  CYS965  CYS966  MET978 HISD993 CYS1008 MET1011
+                  NE2560   SG616   SG622   SD715  NE2844   SG956   SD976
+  CYS965   SG616   2.419
+  CYS966   SG622   2.912   0.856
+  MET978   SD715   1.735   0.963   1.332
+ HISD993  NE2844   2.098   3.106   3.078   2.194
+ CYS1008   SG956   1.058   2.869   3.457   2.141   2.410
+ MET1011   SD976   1.190   2.129   2.771   1.486   2.462   0.827
+HISE1015 NE21012   1.573   2.361   3.088   1.886   2.986   1.013   0.540
+HISD1018 NE21036   2.077   2.437   3.278   2.366   3.869   1.876   1.487
+HISE1021 NE21066   1.462   1.747   2.329   1.059   2.317   1.309   0.551
+HISD1052 NE21303   3.113   2.846   3.652   2.888   4.511   2.637   2.122
+ CYS1072  SG1478   2.497   2.864   3.499   2.383   3.298   1.710   1.340
+HISE1097 NE21697   1.989   3.600   3.818   2.641   1.201   1.798   2.168
+ CYS1098  SG1703   1.834   2.895   3.145   1.951   1.284   1.567   1.593
+ MET1119  SD1858   4.295   4.337   4.725   3.849   4.233   3.478   3.233
+ CYS1140  SG2032   2.139   3.942   4.353   3.051   2.242   1.431   2.026
+ CYS1142  SG2045   2.776   4.704   5.137   3.828   2.899   2.032   2.712
+HISD1146 NE22083   2.741   4.549   5.056   3.732   3.151   1.836   2.475
+ MET1148  SD2098   1.991   3.604   4.060   2.747   2.285   1.155   1.646
+ CYS1151  SG2122   1.754   3.321   3.914   2.593   2.726   0.703   1.202
+HISD1173 NE22308   1.148   3.502   3.894   2.698   2.016   1.353   1.975
+                HISE1015HISD1018HISE1021HISD1052 CYS1072HISE1097 CYS1098
+                 NE21012 NE21036 NE21066 NE21303  SG1478 NE21697  SG1703
+HISD1018 NE21036   1.110
+HISE1021 NE21066   0.933   1.771
+HISD1052 NE21303   1.658   1.301   2.211
+ CYS1072  SG1478   1.099   1.932   1.394   1.661
+HISE1097 NE21697   2.584   3.587   2.236   4.171   2.776
+ CYS1098  SG1703   2.027   3.078   1.498   3.501   2.095   0.904
+ MET1119  SD1858   3.137   3.952   3.100   3.265   2.059   3.682   3.057
+ CYS1140  SG2032   2.238   3.237   2.286   3.720   2.308   1.087   1.384
+ CYS1142  SG2045   2.834   3.755   3.025   4.205   2.837   1.701   2.147
+HISD1146 NE22083   2.495   3.384   2.822   3.734   2.417   1.987   2.203
+ MET1148  SD2098   1.825   2.863   1.898   3.270   1.833   1.261   1.216
+ CYS1151  SG2122   1.193   2.146   1.614   2.601   1.410   1.884   1.648
+HISD1173 NE22308   2.307   2.962   2.301   3.933   3.015   1.508   1.898
+                 MET1119 CYS1140 CYS1142HISD1146 MET1148 CYS1151
+                  SD1858  SG2032  SG2045 NE22083  SD2098  SG2122
+ CYS1140  SG2032   3.269
+ CYS1142  SG2045   3.585   0.788
+HISD1146 NE22083   3.236   0.909   0.592
+ MET1148  SD2098   2.920   0.476   1.149   1.023
+ CYS1151  SG2122   2.977   1.160   1.654   1.308   0.786
+HISD1173 NE22308   4.551   1.609   2.048   2.213   1.733   1.809
+Before cleaning: 12394 pairs
+Before cleaning: 12549 dihedrals
+9 out of 9 lines of specbond.dat converted successfully
+
+GROMACS reminds you: "Scientists do not join hands every Sunday and sing "Yes gravity is real! I know gravity is real! I will have faith! I believe in my heart that what goes up, up, up must come down, down, down. Amen!" If they did, we would think they were pretty insecure about the concept." (Dan Barker)
+
+
+Identified residue THR890 as a starting terminus.
+
+Identified residue GLN1177 as a ending terminus.
+
+Checking for duplicate atoms....
+
+Generating any missing hydrogen atoms and/or adding termini.
+
+Now there are 288 residues with 4660 atoms
+
+Making bonds...
+
+Number of bonds was 4722, now 4722
+
+Generating angles, dihedrals and pairs...
+
+Making cmap torsions...
+
+There are 12549 dihedrals,  968 impropers, 8530 angles
+          12298 pairs,     4722 bonds and     0 virtual sites
+
+Total mass 33334.466 a.m.u.
+
+Total charge -4.000 e
+
+Writing topology
+
+Processing chain 2 (118 atoms, 118 residues)
+
+Problem with chain definition, or missing terminal residues. This chain does not appear to contain a recognized chain molecule. If this is incorrect, you can edit residuetypes.dat to modify the behavior.
+
+Checking for duplicate atoms....
+
+Generating any missing hydrogen atoms and/or adding termini.
+
+Now there are 118 residues with 354 atoms
+
+Making bonds...
+
+Number of bonds was 236, now 236
+
+Generating angles, dihedrals and pairs...
+
+Making cmap torsions...
+
+There are    0 dihedrals,    0 impropers,  118 angles
+             0 pairs,      236 bonds and     0 virtual sites
+
+Total mass 2125.888 a.m.u.
+
+Total charge 0.000 e
+
+Including chain 1 in system: 4660 atoms 288 residues
+
+Including chain 2 in system: 354 atoms 118 residues
+
+Now there are 5014 atoms and 406 residues
+
+Total mass in system 35460.354 a.m.u.
+
+Total charge in system -4.000 e
+
+Writing coordinate file...
+
+		--------- PLEASE NOTE ------------
+
+You have successfully generated a topology from: protein_waters.pdb.
+
+The Amber14sb force field and the tip3p water model are used.
+
+		--------- ETON ESAELP ------------

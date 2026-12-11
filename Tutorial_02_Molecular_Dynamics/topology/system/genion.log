@@ -1,0 +1,137 @@
+                :-) GROMACS - gmx genion, 2026.3-conda_forge (-:
+
+Executable:   /home/valter/MCM_QCA_2026/leonardo/QCA_Biomolecular_tutorials/env/gmx2026/bin.AVX2_256/gmx
+Data prefix:  /home/valter/MCM_QCA_2026/leonardo/QCA_Biomolecular_tutorials/env/gmx2026
+Working dir:  /home/valter/MCM_QCA_2026/leonardo/QCA_Biomolecular_tutorials/Tutorial_02_Molecular_Dynamics/topology/system
+Command line:
+  gmx genion -s ions.tpr -o solvated_ions.gro -p topol.top -pname NA -nname CL -neutral -conc 0.15
+
+Reading file ions.tpr, VERSION 2026.3-conda_forge (single precision)
+Reading file ions.tpr, VERSION 2026.3-conda_forge (single precision)
+Group     0 (         System) has 50083 elements
+Group     1 (        Protein) has  4660 elements
+Group     2 (      Protein-H) has  2348 elements
+Group     3 (        C-alpha) has   288 elements
+Group     4 (       Backbone) has   864 elements
+Group     5 (      MainChain) has  1153 elements
+Group     6 (   MainChain+Cb) has  1421 elements
+Group     7 (    MainChain+H) has  1429 elements
+Group     8 (      SideChain) has  3231 elements
+Group     9 (    SideChain-H) has  1195 elements
+Group    10 (    Prot-Masses) has  4660 elements
+Group    11 (    non-Protein) has 45423 elements
+Group    12 (          Other) has    36 elements
+Group    13 (            LIG) has    36 elements
+Group    14 (          Water) has 45387 elements
+Group    15 (            SOL) has 45387 elements
+Group    16 (      non-Water) has  4696 elements
+Select a group: Number of (3-atomic) solvent molecules: 15129
+
+Back Off! I just backed up topol.top to ./#topol.top.2#
+Using random seed -1142461049.
+Replacing solvent molecule 13365 (atom 44791) with NA
+Replacing solvent molecule 5345 (atom 20731) with NA
+Replacing solvent molecule 4950 (atom 19546) with NA
+Replacing solvent molecule 11219 (atom 38353) with NA
+Replacing solvent molecule 1266 (atom 8494) with NA
+Replacing solvent molecule 4681 (atom 18739) with NA
+Replacing solvent molecule 13731 (atom 45889) with NA
+Replacing solvent molecule 7855 (atom 28261) with NA
+Replacing solvent molecule 14629 (atom 48583) with NA
+Replacing solvent molecule 2471 (atom 12109) with NA
+Replacing solvent molecule 13384 (atom 44848) with NA
+Replacing solvent molecule 3875 (atom 16321) with NA
+Replacing solvent molecule 1202 (atom 8302) with NA
+Replacing solvent molecule 6756 (atom 24964) with NA
+Replacing solvent molecule 8026 (atom 28774) with NA
+Replacing solvent molecule 10298 (atom 35590) with NA
+Replacing solvent molecule 10679 (atom 36733) with NA
+Replacing solvent molecule 6512 (atom 24232) with NA
+Replacing solvent molecule 6593 (atom 24475) with NA
+Replacing solvent molecule 8173 (atom 29215) with NA
+Replacing solvent molecule 6296 (atom 23584) with NA
+Replacing solvent molecule 6375 (atom 23821) with NA
+Replacing solvent molecule 4312 (atom 17632) with NA
+Replacing solvent molecule 4821 (atom 19159) with NA
+Replacing solvent molecule 2569 (atom 12403) with NA
+Replacing solvent molecule 8608 (atom 30520) with NA
+Replacing solvent molecule 398 (atom 5890) with NA
+Replacing solvent molecule 3057 (atom 13867) with NA
+Replacing solvent molecule 6954 (atom 25558) with NA
+Replacing solvent molecule 10809 (atom 37123) with NA
+Replacing solvent molecule 4715 (atom 18841) with NA
+Replacing solvent molecule 10762 (atom 36982) with NA
+Replacing solvent molecule 9984 (atom 34648) with NA
+Replacing solvent molecule 11360 (atom 38776) with NA
+Replacing solvent molecule 11043 (atom 37825) with NA
+Replacing solvent molecule 4973 (atom 19615) with NA
+Replacing solvent molecule 11348 (atom 38740) with NA
+Replacing solvent molecule 3778 (atom 16030) with NA
+Replacing solvent molecule 14297 (atom 47587) with NA
+Replacing solvent molecule 13628 (atom 45580) with NA
+Replacing solvent molecule 12157 (atom 41167) with NA
+Replacing solvent molecule 9591 (atom 33469) with NA
+Replacing solvent molecule 9344 (atom 32728) with NA
+Replacing solvent molecule 4806 (atom 19114) with NA
+Replacing solvent molecule 4119 (atom 17053) with NA
+Replacing solvent molecule 1760 (atom 9976) with NA
+Replacing solvent molecule 7659 (atom 27673) with NA
+Replacing solvent molecule 11655 (atom 39661) with NA
+Replacing solvent molecule 14513 (atom 48235) with NA
+Replacing solvent molecule 14959 (atom 49573) with NA
+Replacing solvent molecule 2786 (atom 13054) with CL
+Replacing solvent molecule 7371 (atom 26809) with CL
+Replacing solvent molecule 10291 (atom 35569) with CL
+Replacing solvent molecule 8186 (atom 29254) with CL
+Replacing solvent molecule 13914 (atom 46438) with CL
+Replacing solvent molecule 11437 (atom 39007) with CL
+Replacing solvent molecule 3914 (atom 16438) with CL
+Replacing solvent molecule 9203 (atom 32305) with CL
+Replacing solvent molecule 1069 (atom 7903) with CL
+Replacing solvent molecule 12932 (atom 43492) with CL
+Replacing solvent molecule 13986 (atom 46654) with CL
+Replacing solvent molecule 12091 (atom 40969) with CL
+Replacing solvent molecule 13636 (atom 45604) with CL
+Replacing solvent molecule 5799 (atom 22093) with CL
+Replacing solvent molecule 8194 (atom 29278) with CL
+Replacing solvent molecule 8297 (atom 29587) with CL
+Replacing solvent molecule 6982 (atom 25642) with CL
+Replacing solvent molecule 3964 (atom 16588) with CL
+Replacing solvent molecule 14494 (atom 48178) with CL
+Replacing solvent molecule 2888 (atom 13360) with CL
+Replacing solvent molecule 3242 (atom 14422) with CL
+Replacing solvent molecule 15006 (atom 49714) with CL
+Replacing solvent molecule 7180 (atom 26236) with CL
+Replacing solvent molecule 1228 (atom 8380) with CL
+Replacing solvent molecule 3067 (atom 13897) with CL
+Replacing solvent molecule 6532 (atom 24292) with CL
+Replacing solvent molecule 5595 (atom 21481) with CL
+Replacing solvent molecule 5022 (atom 19762) with CL
+Replacing solvent molecule 11683 (atom 39745) with CL
+Replacing solvent molecule 12758 (atom 42970) with CL
+Replacing solvent molecule 2090 (atom 10966) with CL
+Replacing solvent molecule 860 (atom 7276) with CL
+Replacing solvent molecule 10032 (atom 34792) with CL
+Replacing solvent molecule 13232 (atom 44392) with CL
+Replacing solvent molecule 560 (atom 6376) with CL
+Replacing solvent molecule 4139 (atom 17113) with CL
+Replacing solvent molecule 7510 (atom 27226) with CL
+Replacing solvent molecule 13977 (atom 46627) with CL
+Replacing solvent molecule 7767 (atom 27997) with CL
+Replacing solvent molecule 1850 (atom 10246) with CL
+Replacing solvent molecule 2932 (atom 13492) with CL
+Replacing solvent molecule 10516 (atom 36244) with CL
+Replacing solvent molecule 5577 (atom 21427) with CL
+Replacing solvent molecule 14478 (atom 48130) with CL
+Replacing solvent molecule 13888 (atom 46360) with CL
+Replacing solvent molecule 4075 (atom 16921) with CL
+
+
+GROMACS reminds you: "We ignore public understanding of science at our peril." (Eugenie Clark)
+
+Will try to add 50 NA ions and 46 CL ions.
+Select a continuous group of solvent molecules
+Selected 15: 'SOL'
+
+Processing topology
+Replacing 96 solute molecules in topology file (topol.top)  by 50 NA and 46 CL ions.

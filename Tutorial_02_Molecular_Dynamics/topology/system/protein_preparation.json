@@ -1,0 +1,115 @@
+{
+  "pdb": "/home/valter/MCM_QCA_2026/leonardo/QCA_Biomolecular_tutorials/Tutorial_02_Molecular_Dynamics/topology/system/protein_waters.pdb",
+  "chain": "A",
+  "n_protein_atoms": 2347,
+  "n_waters": 118,
+  "residue_range": [
+    890,
+    1177
+  ],
+  "n_residues": 288,
+  "internal_gaps": [],
+  "altloc_resolved": [
+    "GLN1102 B (0.61)"
+  ],
+  "reverted_substitutions": [
+    {
+      "resseq": 936,
+      "from": "ALA",
+      "to": "CYS",
+      "backbone_fit_rmsd": 0.041,
+      "atoms_transplanted": 2
+    },
+    {
+      "resseq": 969,
+      "from": "ALA",
+      "to": "GLN",
+      "backbone_fit_rmsd": 0.01,
+      "atoms_transplanted": 5
+    },
+    {
+      "resseq": 971,
+      "from": "ALA",
+      "to": "GLU",
+      "backbone_fit_rmsd": 0.031,
+      "atoms_transplanted": 5
+    },
+    {
+      "resseq": 972,
+      "from": "ALA",
+      "to": "LYS",
+      "backbone_fit_rmsd": 0.026,
+      "atoms_transplanted": 5
+    },
+    {
+      "resseq": 1023,
+      "from": "ASN",
+      "to": "ASP",
+      "backbone_fit_rmsd": 0.023,
+      "atoms_transplanted": 4
+    },
+    {
+      "resseq": 1142,
+      "from": "ALA",
+      "to": "CYS",
+      "backbone_fit_rmsd": 0.012,
+      "atoms_transplanted": 2
+    },
+    {
+      "resseq": 1177,
+      "from": "ARG",
+      "to": "GLN",
+      "backbone_fit_rmsd": 0.035,
+      "atoms_transplanted": 5
+    }
+  ],
+  "displaced_waters": [
+    {
+      "resseq": 1418,
+      "distance": 0.9,
+      "against": "GLN1177:OE1"
+    }
+  ],
+  "histidines": {
+    "893": "HID",
+    "907": "HID",
+    "940": "HID",
+    "956": "HID",
+    "958": "HID",
+    "993": "HID",
+    "1015": "HIE",
+    "1018": "HID",
+    "1021": "HIE",
+    "1052": "HID",
+    "1097": "HIE",
+    "1146": "HID",
+    "1173": "HID"
+  },
+  "his_answer_sequence": [
+    "0",
+    "0",
+    "0",
+    "0",
+    "0",
+    "0",
+    "1",
+    "0",
+    "1",
+    "0",
+    "1",
+    "0",
+    "0"
+  ],
+  "termini": [
+    "NH2",
+    "COOH"
+  ],
+  "structure_checks": {
+    "clashes": [],
+    "n_transplanted": 28,
+    "min_distance": 2.25,
+    "min_distance_note": "closest contact to another residue; bonds within the restored residue excluded",
+    "disulfides": [],
+    "n_cysteines": 10
+  }
+}
