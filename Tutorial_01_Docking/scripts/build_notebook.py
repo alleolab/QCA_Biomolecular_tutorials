@@ -225,8 +225,23 @@ REPO_URL = "https://github.com/alleolab/QCA_Biomolecular_tutorials"
 IN_COLAB = "google.colab" in sys.modules
 
 if IN_COLAB:
-    if not Path("QCA_Biomolecular_tutorials").exists():
+    checkout = Path("QCA_Biomolecular_tutorials")
+    if not checkout.exists():
         subprocess.run(["git", "clone", "--depth", "1", REPO_URL], check=True)
+    else:
+        # The runtime already has a clone, possibly from before a fix was
+        # published. Update it: a stale checkout fails much later and much
+        # less obviously, as a missing module or a missing function.
+        pull = subprocess.run(
+            ["git", "-C", str(checkout), "pull", "--ff-only"],
+            capture_output=True, text=True)
+        if pull.returncode == 0:
+            print(pull.stdout.strip().splitlines()[-1] if pull.stdout.strip()
+                  else "checkout already up to date")
+        else:
+            print("could not update the existing checkout; using it as it is.")
+            print("If something is missing, delete it and re-run this cell:")
+            print("    !rm -rf /content/QCA_Biomolecular_tutorials")
     TUTORIAL = Path("QCA_Biomolecular_tutorials/Tutorial_01_Docking").resolve()
 else:
     # Running from a local checkout: find the tutorial directory from here.
