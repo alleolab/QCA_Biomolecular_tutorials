@@ -144,10 +144,12 @@ Tutorial_02_Molecular_Dynamics/
 │   ├── run_md.sh                    EM, NVT, NPT, benchmark, MD, PBC fix
 │   ├── overnight.sh                 unattended rebuild + long run
 │   ├── analysis_md.py               measurements, and the statistics
+│   ├── export_trajectory.py         the PyMOL viewing bundle
 │   └── build_notebook.py            regenerates the notebooks
 ├── tests/
 │   ├── test_statistics.py           correlation, error bars, equilibration
-│   └── test_selections.py           polar-atom selection for hydrogen bonds
+│   ├── test_selections.py           polar-atom selection for hydrogen bonds
+│   └── test_export_trajectory.py    the generated PyMOL script
 ├── topology/                        generated: ligand and system topologies
 ├── run/                             generated: the teaching trajectory
 ├── run_reference/                   generated: the long reference trajectory
@@ -155,11 +157,35 @@ Tutorial_02_Molecular_Dynamics/
     └── gromacs_benchmark.md         every measurement, with its conditions
 ```
 
-Run the tests with `python -m pytest tests/ -v`: 37 where MDAnalysis is
-installed, 27 elsewhere (the selection tests skip). They cover the parts
+Run the tests with `python -m pytest tests/ -v`: 68 where MDAnalysis is
+installed, 53 elsewhere (the selection tests skip). They cover the parts
 that can be wrong without being obvious — an error bar that ignores
 correlation, a plateau criterion fooled by its own noise, a polar hydrogen
 dropped because of a charge threshold. None of them needs a trajectory.
+
+---
+
+## Looking at the trajectory
+
+`scripts/export_trajectory.py` writes a bundle you can open in PyMOL without
+a plugin and hand to students as a zip:
+
+```bash
+QCA_RUN=$PWD/run_reference python scripts/export_trajectory.py --zip
+cd results/md_trajectory && pymol view_trajectory.py
+```
+
+It opens with the protein as a translucent cartoon, the binding-site side
+chains as sticks, and the ligand as spheres; type `md_help` for the rest.
+
+Three things are done to the trajectory on the way out, and each is the
+difference between something watchable and something not. The solvent is
+dropped, which is 45,195 of the 49,891 atoms. Every frame is superimposed on
+the first by the protein backbone, because a molecule in a periodic box
+translates and rotates freely and that global motion otherwise hides all the
+local motion behind it. And it is sampled every fifth frame, giving 201
+states 50 ps apart — still far finer than the 615 ps correlation time the
+analysis measured for the backbone.
 
 ---
 

@@ -9,6 +9,11 @@ __pycache__/
 
 # Outputs generated when the notebooks run
 Tutorial_01_Docking/results/
+Tutorial_02_Molecular_Dynamics/results/
+Tutorial_02_Molecular_Dynamics/figures/
+Tutorial_02_Molecular_Dynamics/run/
+Tutorial_02_Molecular_Dynamics/run_reference/
+Tutorial_02_Molecular_Dynamics/topology/
 
 # GROMACS run artefacts
 *.trr
