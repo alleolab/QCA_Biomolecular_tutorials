@@ -1558,8 +1558,16 @@ Unzip the archive, then from inside the `docking_results` directory:
 pymol view_results.py
 ```
 
-Open-source PyMOL is enough; nothing in the script needs the paid build. If
-you prefer the graphical route, launch PyMOL and use **File → Run Script**.
+Already have PyMOL open? Give it the full path:
+
+```
+run /full/path/to/docking_results/view_results.py
+```
+
+Open-source PyMOL is enough; nothing in the script needs the paid build.
+**File → Run Script** works too. The script finds its own directory in all
+three cases, and if it cannot, it says where it looked instead of failing
+file by file.
 
 The script loads the prepared receptor as a semi-transparent cartoon, the
 binding-site residues as sticks, the retained waters as spheres, the

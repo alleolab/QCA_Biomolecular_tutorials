@@ -51,13 +51,54 @@ import glob
 
 from pymol import cmd
 
-HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() \\
-    else os.getcwd()
+def _results_directory():
+    """Find the directory this script lives in, whichever way it was started.
+
+    Three ways in, and they disagree:
+
+    * `pymol view_results.py` from the shell sets `__file__` to this script.
+    * `run view_results.py` at the PyMOL prompt sets `__script__` to this
+      script - and sets `__file__` to PyMOL's own `pymol/__init__.py`, which
+      is why `__file__` cannot be trusted on its own.
+    * File > Run Script may give neither, leaving only the working directory.
+
+    So: collect the candidates, and accept the first that actually holds the
+    results. Returns None, after saying what to do, if none of them does.
+    """
+    candidates = []
+    for name in ("__script__", "__file__"):
+        value = globals().get(name)
+        if value:
+            candidates.append(os.path.dirname(os.path.abspath(value)))
+    candidates.append(os.getcwd())
+
+    for candidate in candidates:
+        if os.path.isfile(os.path.join(candidate, "receptor",
+                                       "receptor_hydrated.pdb")):
+            return candidate
+
+    print("=" * 68)
+    print("view_results.py: could not find the results next to this script.")
+    print("Looked in:")
+    for candidate in candidates:
+        print(f"    {{candidate}}")
+    print("")
+    print("This script expects to sit inside the unzipped docking_results")
+    print("directory, beside receptor/ and poses/. If it does, start PyMOL")
+    print("from that directory instead:")
+    print("")
+    print("    cd path/to/docking_results")
+    print("    pymol view_results.py")
+    print("=" * 68)
+    return None
+
+
+HERE = _results_directory()
 
 SITE_RESIDUES = "{site_selection}"
-RECEPTOR = os.path.join(HERE, "receptor", "receptor_hydrated.pdb")
-CRYSTAL = os.path.join(HERE, "receptor", "crystal_ligand.sdf")
-POSE_DIR = os.path.join(HERE, "poses")
+RECEPTOR = os.path.join(HERE or "", "receptor", "receptor_hydrated.pdb")
+CRYSTAL = os.path.join(HERE or "", "receptor", "crystal_ligand.sdf")
+POSE_DIR = os.path.join(HERE or "", "poses")
 
 
 def _load_receptor():
@@ -175,21 +216,24 @@ cmd.extend("only", only)
 cmd.extend("figure_view", figure_view)
 cmd.extend("docking_help", docking_help)
 
-_load_receptor()
-_load_crystal()
-_ligands = _load_top_poses()
+if HERE is not None:
+    _load_receptor()
+    _load_crystal()
+    _ligands = _load_top_poses()
 
-figure_view()
+    figure_view()
 
-print("=" * 68)
-print("Tutorial 01 docking results")
-print(f"  receptor     : receptor ({{SITE_RESIDUES.count('+') + 1}} site residues shown)")
-print(f"  crystal pose : crystal_pose (yellow carbons)")
-print(f"  docked poses : {{len(_ligands)}} top poses (salmon carbons): "
-      f"{{', '.join(_ligands) if _ligands else 'none found'}}")
-print("")
-print("Type  docking_help  for the commands this script adds.")
-print("=" * 68)
+    print("=" * 68)
+    print("Tutorial 01 docking results")
+    print(f"  loaded from  : {{HERE}}")
+    print(f"  receptor     : receptor "
+          f"({{SITE_RESIDUES.count('+') + 1}} site residues shown)")
+    print(f"  crystal pose : crystal_pose (yellow carbons)")
+    print(f"  docked poses : {{len(_ligands)}} top poses (salmon carbons): "
+          f"{{', '.join(_ligands) if _ligands else 'none found'}}")
+    print("")
+    print("Type  docking_help  for the commands this script adds.")
+    print("=" * 68)
 '''
 
 README = """Tutorial 01 - TYK2 molecular docking

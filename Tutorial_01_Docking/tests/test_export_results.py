@@ -182,6 +182,29 @@ def test_pymol_script_is_valid_python(bundle):
     ast.parse((bundle / "view_results.py").read_text(encoding="utf-8"))
 
 
+def test_pymol_script_trusts_script_before_file(bundle):
+    """`run view_results.py` sets __file__ to PyMOL's own package.
+
+    PyMOL defines both globals when a script is run from its prompt, and
+    __file__ then points at pymol/__init__.py, not at this script. Taking
+    __file__ first sends every load into the PyMOL installation directory,
+    which is what happened the first time this script met a real session.
+    """
+    text = (bundle / "view_results.py").read_text(encoding="utf-8")
+    order = [name for name in ("__script__", "__file__")
+             if name in text]
+    assert order[:2] == ["__script__", "__file__"], \
+        "__script__ must be consulted before __file__"
+    assert 'for name in ("__script__", "__file__")' in text
+
+
+def test_pymol_script_checks_the_directory_holds_the_results(bundle):
+    """A wrong guess must be rejected, not loaded from."""
+    text = (bundle / "view_results.py").read_text(encoding="utf-8")
+    assert 'os.path.isfile(os.path.join(candidate, "receptor",' in text
+    assert "could not find the results next to this script" in text
+
+
 def test_pymol_script_has_no_unformatted_placeholders(bundle):
     text = (bundle / "view_results.py").read_text(encoding="utf-8")
     assert "{site_selection}" not in text
