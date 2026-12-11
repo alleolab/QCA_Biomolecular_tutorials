@@ -74,7 +74,7 @@ charged residues account for exactly that: GLU971 (−1), LYS972 (+1),
 ASP1023 (−1), and ARG1177 → GLN1177 (−1). They sum to −2, which is the
 observed shift. A net charge that had *not* moved by −2 would have meant a
 side chain was missing or mis-assigned — and in fact an earlier build failed
-precisely that way (Section 11).
+precisely that way (Section 12).
 
 GAFF2 atom types assigned: `c, ca, cl, cx, h4, ha, hc, hn, nb, ns, o`
 (11 types, 38 bonds, 64 angles, 113 dihedrals, 76 1-4 pairs).
@@ -302,7 +302,105 @@ version took the best, planned a run at 32-thread speed, and executed it on 16.
 
 These are the honest numbers, and they set what the tutorial can claim.
 
-## 9. Trajectory length — what is and is not supported
+## 9. Reference trajectory — 10 ns, unrestrained production
+
+Run overnight on 2026-12-10 by `scripts/overnight.sh`, which rebuilds the
+system from scratch, re-equilibrates, re-benchmarks, and only then seeds this
+run from the equilibrated state (`npt.gro`, `npt.cpt`). Output in
+`run_reference/`.
+
+| | |
+|---|---|
+| Length | **10 ns** — 5,000,000 steps of 2 fs |
+| Threads | 16 (pure OpenMP, `-pin on -nb cpu`) |
+| Wall time | **13 h 20 min** (started 06:51, finished 20:12) |
+| Achieved performance | **17.991 ns/day** |
+| Predicted from the benchmark | 17.935 ns/day → "about 13.4 hours" |
+| Frames written | 1001, one every 10 ps (`nstxout-compressed = 5000`) |
+| `md_whole.xtc` | 182 MB |
+
+The prediction landed within **0.3%** of the achieved rate. That is better
+agreement than Section 8's teaching run (4%), and for the same reason it is
+not a cause for celebration: both are single measurements on a shared machine
+whose load varies by several percent (Section 8's caution).
+
+### Production settings
+
+Continued from NPT with `gen_vel = no`, so the velocities carry over rather
+than being redrawn.
+
+| | |
+|---|---|
+| Integrator | leap-frog `md`, `dt = 2 fs` |
+| Constraints | LINCS on h-bonds |
+| Thermostat | V-rescale, `tau_t = 0.1 ps`, 300 K, two groups |
+| Barostat | Parrinello–Rahman, isotropic, `tau_p = 2.0 ps`, 1 bar |
+| Electrostatics | PME, `rcoulomb = 1.0 nm`, `fourierspacing = 0.12` |
+| Van der Waals | cutoff, `rvdw = 1.0 nm`, Verlet, `nstlist = 20` |
+| Position restraints | **none** — this is free production |
+
+### Stability over the 10 ns
+
+Statistics over 5,000,001 steps, 50,001 sampled points.
+
+| Quantity | Mean | Error estimate | RMS fluctuation | Total drift |
+|---|---|---|---|---|
+| Temperature (K) | **300.012** | 0.0092 | 1.486 | −0.004 |
+| Density (kg/m³) | **1024.23** | 0.12 | 2.255 | −0.739 |
+| Pressure (bar) | 1.267 | 0.57 | 124.2 | −1.129 |
+| Potential energy (kJ/mol) | −674,813 | 6 | 901.2 | **+8.6** |
+
+Three things to read here. The temperature drift is **4 millikelvin over
+10 ns**, so the thermostat is doing its job and not slowly heating the system.
+The potential-energy drift of 8.6 kJ/mol is 0.001% of the total and an order
+of magnitude below the RMS fluctuation, which is what rules out the
+integration failures a 2 fs step with h-bond constraints could in principle
+produce. And the density drift that was borderline after 100 ps of NPT
+(Section 7, +3.56 kg/m³) has **resolved**: over 10 ns it is −0.74 kg/m³
+against an RMS of 2.26, which is the plateau the equilibration had not yet
+demonstrated.
+
+Pressure continues to fluctuate by over 100 bar RMS, as it must in a system
+of 49,891 atoms, and the mean is again not informative on its own.
+
+### Post-processing
+
+`md.xtc` is the raw output and `md_whole.xtc` is the one to analyse:
+
+```
+gmx trjconv -pbc mol -center -ur compact    (centred on Protein_LIG, output System)
+```
+
+Both are kept. The raw file is the primary record; the processed one is what
+the analysis notebook reads, for the reason recorded in Section 12 — an
+uncorrected trajectory gave a 6.6 Å backbone RMSD that looked exactly like an
+unstable simulation and was nothing of the kind.
+
+### A discrepancy worth knowing about before you audit this
+
+`mdp/md.mdp` and the archived `run_reference/md.tpr` both record
+`nsteps = 2500000`, which is 5 ns. **The run is 10 ns.** Nothing is wrong, but
+the two files disagree, so here is why.
+
+`run_md.sh` sizes the run from the benchmark at the thread count it will
+actually use, then passes the result on the command line:
+
+```
+mdrun -deffnm md -nsteps 5000000
+```
+
+`mdrun -nsteps` overrides the value compiled into the `.tpr`. The `.mdp`
+value is a placeholder, labelled as such in the file itself, because the right
+length depends on the machine and is not knowable when the `.mdp` is written.
+`overnight.sh` sets `NS=10` for this reference run; the teaching run instead
+takes whatever fits in 20 minutes.
+
+The authoritative record of what ran is `md.log`, which reports the step count
+and the time reached, and the trajectory itself, which ends at 10,000 ps.
+Treat the `.tpr` value as the requested default and the command line as the
+instruction that won.
+
+## 10. Trajectory length — what is and is not supported
 
 The in-session teaching run is **sub-nanosecond**. Stated plainly, that is
 enough to:
@@ -326,10 +424,29 @@ nanoseconds and, properly, independent replicas. The analysis notebook
 computes the effective sample size for every quantity it reports, so a
 too-short trajectory announces itself in the error bars instead of hiding.
 
-## 10. Known limitations of this setup
+**The 10 ns reference trajectory (Section 9) moves this line, but not as far
+as it looks.** Ten nanoseconds is enough to ask whether the crystallographic
+binding mode is retained over a timescale where it could plausibly be lost,
+and to measure local fluctuations — backbone and ligand RMSD, per-residue
+RMSF, the persistence of the hinge hydrogen bonds — with error bars that
+account for correlation. That is a real result and it is the one the analysis
+notebook is built around.
+
+It is still **one replica of one ligand**. Anything that depends on sampling
+distinct conformational states remains out of reach: the trajectory may simply
+not have visited the alternatives, and a single run cannot distinguish "this
+state is stable" from "this run did not leave it". Nothing in the list above
+becomes available because the run got longer, with the single exception of
+pose stability, and that one is a statement about 10 ns, not about the
+complex in general. Where a quantity's correlation time approaches the
+trajectory length, the effective sample size will say so — read it before
+quoting the mean.
+
+## 11. Known limitations of this setup
 
 - **One ligand, one replica.** `ejm_46`, the crystal ligand, from its
-  crystallographic pose. No statistics across starting conditions.
+  crystallographic pose. No statistics across starting conditions — this is
+  as true of the 10 ns reference trajectory as of the teaching run.
 - **Rigid protonation.** Fixed at pH 7.4 throughout; no constant-pH sampling,
   so GLU947 and GLU1093 are frozen in one state each.
 - **Non-polarisable force field.** Fixed point charges, with the limits set
@@ -349,9 +466,12 @@ too-short trajectory announces itself in the error bars instead of hiding.
   conditions, not as hardware limits.
 - **NPT density drift is borderline**, not clean. 3.56 kg/m³ over 100 ps
   against an RMS fluctuation of 3.67 (Section 7). Acceptable here; not
-  acceptable if density were the observable.
+  acceptable if density were the observable. The 10 ns reference run shows
+  the box does settle (−0.74 kg/m³ over 10 ns, Section 9), which vindicates
+  the decision but does not retrospectively make the 100 ps equilibration
+  long enough to have demonstrated it.
 
-## 11. Errors found during development, and what caught them
+## 12. Errors found during development, and what caught them
 
 Recorded because each was caught by a specific check, and because the failure
 modes are more instructive than the final numbers. None of these were found by
