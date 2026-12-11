@@ -47,9 +47,128 @@ ligands are a congeneric series with published binding affinities, so at the
 end you will be able to ask the question that matters: *was the calculation
 right?*
 
+""")
+
+# ==========================================================================
+md(r"""
 ---
 
-## 1. Learning objectives
+## 1. Theoretical aspects
+
+As more and more protein structures are determined experimentally, by X-ray
+crystallography, NMR spectroscopy or cryo-EM, **molecular docking** has become
+a routine tool in drug discovery. Structures predicted by comparative
+modelling, and now by deep-learning methods, extend it to targets whose
+structures have not been solved — with the caveat that the prediction's
+errors become the docking's errors.
+
+A docking calculation explores the possible **binding poses** of a small
+molecule in the binding site of a target protein, and estimates how good each
+one is. From that, projects decide which compounds to make next.
+
+### Binding, seen as two steps
+
+It helps to split association into two conceptual stages, as AutoDock's own
+authors do (Huey *et al.*, 2007):
+
+1. the ligand and the protein each change from their **unbound** conformations
+   to the conformations they adopt in the complex — a cost, generally;
+2. the two **bound conformations** then associate — the interaction proper,
+   with its electrostatics, van der Waals contacts, hydrogen bonds and the
+   displacement of water.
+
+Docking programs compute the second stage well and the first stage hardly at
+all: the receptor is held rigid, and the ligand's internal strain enters only
+through the geometry it is allowed to adopt. Remember which half is being
+approximated, because it is where most of the error lives.
+
+### What the program actually does
+
+Two components, and they are independent:
+
+* a **search algorithm** generates candidate poses — varying the ligand's
+  position, orientation and the torsions of its rotatable bonds. Monte Carlo
+  sampling, genetic algorithms and, in AutoDock Vina, an iterated local search
+  are the usual choices, run repeatedly until the result stops improving;
+* a **scoring function** assigns each pose a number, in kcal/mol, summing
+  terms for steric contact, hydrophobic burial and hydrogen bonding, with a
+  correction for the ligand's flexibility.
+
+The number is often written $\Delta G$ and called a binding free energy. Treat
+that name with suspicion. It is an empirical estimate from a function fitted
+to a training set, computed with no explicit water and no receptor motion,
+and this tutorial will measure how far it can be trusted for the system in
+front of us. Section 7 takes the scoring function apart term by term; for now,
+hold on to the distinction between **finding** a pose and **ranking** it,
+because the rest of the notebook turns on it.
+
+""")
+
+# ==========================================================================
+md(r"""
+---
+
+## 2. Experimental overview
+
+The reference course this tutorial is adapted from docks a single
+antiretroviral, indinavir, into HIV-2 protease. We keep the shape of that
+exercise and change the system, because a single ligand can only demonstrate
+the machinery — it cannot test whether the method ranks compounds, which is
+what a project actually needs.
+
+**The target.** The kinase domain of human **TYK2**, from **PDB 4GIH**, an
+X-ray structure at 2.00 Å with an inhibitor bound. Section 5 explains why this
+protein is worth the trouble; the short version is that TYK2 must be inhibited
+without touching its three near-identical siblings, so the method has to
+resolve differences of a few tenths of a kcal/mol.
+
+**The ligands.** Sixteen compounds on one scaffold, a 2,6-dichlorobenzamide
+joined to an aminopyridine, differing only in one substituent. Every one has a
+published binding affinity, spanning 4.3 kcal/mol from weakest to strongest —
+so every prediction can be checked against a measurement. One of the sixteen
+is the ligand in the crystal structure, which gives us an experimentally
+observed pose to validate the protocol against.
+
+**The software**, and what each piece is for:
+
+| Tool | Role |
+|---|---|
+| **gemmi** | read the PDB entry, with its waters, occupancies and metadata |
+| **RDKit** | ligand chemistry: identity, stereochemistry, 3D structure generation |
+| **Meeko** | convert prepared molecules to PDBQT, the format Vina reads |
+| **AutoDock Vina** | the docking engine: searches poses and scores them |
+| **py3Dmol** | interactive 3D views, including the search box |
+| **pandas, SciPy, matplotlib** | the analysis and its figures |
+
+The reference course uses MGLTools and OpenBabel for preparation. We use
+RDKit and Meeko instead: MGLTools is Python 2 software, unmaintained for
+years, and the preparation steps are where silent chemical errors are
+introduced, so they belong in a library we can inspect and test.
+
+**The workflow**, and the question each stage has to answer:
+
+| Stage | The question that decides whether you may continue |
+|---|---|
+| Read the structure | what was measured here, and what was modelled? |
+| Prepare the receptor | which waters are part of the binding site? |
+| Prepare the ligands | is each molecule still the compound it was? |
+| Define the search box | is it big enough to hold the answer, small enough to stay focused? |
+| **Validate by redocking** | does the protocol reproduce the known pose? |
+| Dock the series | — |
+| Compare with experiment | did it predict poses? did it rank compounds? |
+
+The validation step is not a formality, and it is placed before the
+production run on purpose: a protocol that cannot reproduce a pose you already
+know is not ready to predict one you do not. In this system it also produces
+the tutorial's central result, and it is not the result most people expect.
+
+""")
+
+# ==========================================================================
+md(r"""
+---
+
+## 3. Learning objectives
 
 By the end of this tutorial you should be able to:
 
@@ -71,7 +190,7 @@ By the end of this tutorial you should be able to:
 8. Decide, with evidence, which protein–ligand complex deserves a molecular
    dynamics simulation — the subject of Tutorial 02.
 
-## 2. How to use this notebook
+## 4. How to use this notebook
 
 Run the cells in order, from a fresh kernel. Each section states what it is
 doing and why before it does it.
@@ -86,7 +205,7 @@ computation.
 # ==========================================================================
 md(r"""
 ---
-## 3. Scientific motivation: why TYK2?
+## 5. Scientific motivation: why TYK2?
 
 TYK2 (tyrosine kinase 2) is one of four human Janus kinases — JAK1, JAK2, JAK3
 and TYK2. They sit immediately downstream of cytokine receptors and
@@ -133,7 +252,7 @@ molecule.
 # ==========================================================================
 md(r"""
 ---
-## 4. Environment setup
+## 6. Environment setup
 
 Four pieces of software, each doing one job:
 
@@ -292,7 +411,7 @@ print(f"  teaching subset   : {CONFIG['execution']['teaching_subset']}")
 # ==========================================================================
 md(r"""
 ---
-## 5. Theory, part 1: what docking is, and what it computes
+## 7. Theory, part 1: what docking is, and what it computes
 
 ### Molecular recognition
 
@@ -384,7 +503,7 @@ precisely that is the business of this notebook.
 # ==========================================================================
 md(r"""
 ---
-## 6. The receptor, part 1: read before you touch
+## 8. The receptor, part 1: read before you touch
 
 Before changing anything, find out what the file contains. The cell below
 reports the facts a modeller has to make decisions about.
@@ -424,7 +543,7 @@ orientations with occupancies 0.39 and 0.61. A rigid receptor can hold only
 one, so we must choose — and record the choice.
 
 **5. 119 water molecules.** The decision that matters most in this tutorial.
-Hold that thought until Section 8.
+Hold that thought until Section 10.
 """)
 
 code(r'''
@@ -443,7 +562,7 @@ print("Compare the two lists: a gap inside that range would be a problem.")
 # ==========================================================================
 md(r"""
 ---
-## 7. Two coordinate frames, and a trap
+## 9. Two coordinate frames, and a trap
 
 This tutorial ships two structure files:
 
@@ -551,7 +670,7 @@ print("\nThe benchmark reference pose for this compound IS the crystal pose.")
 # ==========================================================================
 md(r"""
 ---
-## 8. The receptor, part 2: preparation, and the water question
+## 10. The receptor, part 2: preparation, and the water question
 
 ### What preparation has to achieve
 
@@ -713,7 +832,7 @@ print(f"PDBQT written: {dry.pdbqt.name}")
 # ==========================================================================
 md(r"""
 ---
-## 9. Ligand preparation: keep the chemistry intact
+## 11. Ligand preparation: keep the chemistry intact
 
 Docking cannot tell you that you lost a stereocentre, protonated an amide, or
 built the wrong tautomer. The run completes and returns a confident-looking
@@ -999,7 +1118,7 @@ interact(show_ligand_3d,
 # ==========================================================================
 md(r"""
 ---
-## 10. The search space
+## 12. The search space
 
 Vina searches inside a rectangular box. The box has to be:
 
@@ -1152,7 +1271,7 @@ interact(explore_box,
 # ==========================================================================
 md(r"""
 ---
-## 11. Protocol validation: redocking
+## 13. Protocol validation: redocking
 
 Before predicting anything, test the method on a case where the answer is
 known. We take the crystal ligand, discard its experimental pose, dock it
@@ -1322,7 +1441,7 @@ convention, not a physical constant, and it is worth knowing its limits:
 # ==========================================================================
 md(r"""
 ---
-## 12. Docking the series
+## 14. Docking the series
 
 The protocol is validated, so now we use it. The configuration file defines a
 five-ligand subset for the live session, chosen to span the full experimental
@@ -1362,7 +1481,7 @@ for key, value in quality.items():
 # ==========================================================================
 md(r"""
 ---
-## 13. Analysis: the two results
+## 15. Analysis: the two results
 
 We now have everything needed to answer the question this tutorial opened
 with. The answer has two halves, and they point in opposite directions.
@@ -1497,7 +1616,7 @@ for residue in sorted(set(contacts) | set(crystal_contacts), key=lambda t: t[0])
 # ==========================================================================
 md(r"""
 ---
-## 14. Taking the results with you
+## 16. Taking the results with you
 
 Colab deletes everything when the runtime ends, including the poses you just
 produced. The cell below collects them into one directory and zips it, so the
@@ -1615,7 +1734,7 @@ the caption has to.
 # ==========================================================================
 md(r"""
 ---
-## 15. Guided discussion
+## 17. Guided discussion
 
 Work through these with your neighbour before looking at the answers in the
 instructor guide.
@@ -1638,7 +1757,7 @@ reference ligand. Argue the opposite case: what is the risk of retaining
 waters, and how would you detect that you had biased the result?
 
 **5.** Why does superimposing poses before computing RMSD inflate the apparent
-success of a docking protocol? Use the table in Section 11 to put a number on
+success of a docking protocol? Use the table in Section 13 to put a number on
 it for this system.
 
 **6.** The scores span 0.94 kcal/mol and the measurements span 4.28 kcal/mol.
@@ -1653,7 +1772,7 @@ you want the simulation to tell you.
 
 md(r"""
 ---
-## 16. Optional exercises
+## 18. Optional exercises
 
 **A — Exhaustiveness.** Redock the crystal ligand at exhaustiveness 1, 2, 4, 8,
 16, 32 and plot wall time and top-pose RMSD against it. At what point does
@@ -1683,7 +1802,7 @@ and score.
 
 md(r"""
 ---
-## 17. Summary
+## 19. Summary
 
 What you did:
 
@@ -1729,7 +1848,7 @@ being summarised into an empirical term.
 
 md(r"""
 ---
-## 18. References
+## 20. References
 
 All verified at the time of writing.
 
@@ -1754,32 +1873,36 @@ All verified at the time of writing.
    Vina 1.2.0: new docking methods, expanded force field, and Python
    bindings. *Journal of Chemical Information and Modeling* **61**, 3891–3898
    (2021).
-5. Trott, O. & Olson, A. J. AutoDock Vina: improving the speed and accuracy of
+5. Huey, R., Morris, G. M., Olson, A. J. & Goodsell, D. S. A semiempirical
+   free energy force field with charge-based desolvation. *Journal of
+   Computational Chemistry* **28**, 1145–1152 (2007). The two-stage view of
+   binding in Section 1.
+6. Trott, O. & Olson, A. J. AutoDock Vina: improving the speed and accuracy of
    docking with a new scoring function, efficient optimization, and
    multithreading. *Journal of Computational Chemistry* **31**, 455–461 (2010).
    The scoring function and search algorithm.
-6. AutoDock Vina documentation. https://autodock-vina.readthedocs.io/
-7. Meeko documentation. https://meeko.readthedocs.io/
-8. RDKit: Open-source cheminformatics. https://www.rdkit.org/docs/
+7. AutoDock Vina documentation. https://autodock-vina.readthedocs.io/
+8. Meeko documentation. https://meeko.readthedocs.io/
+9. RDKit: Open-source cheminformatics. https://www.rdkit.org/docs/
 
 **Methods and conventions**
 
-9. Quiroga, R. & Villarreal, M. A. Vinardo: a scoring function based on
-   AutoDock Vina improves scoring, docking, and virtual screening.
-   *PLOS ONE* **11**, e0155183 (2016).
-10. Cheng, Y. & Prusoff, W. H. Relationship between the inhibition constant
+10. Quiroga, R. & Villarreal, M. A. Vinardo: a scoring function based on
+    AutoDock Vina improves scoring, docking, and virtual screening.
+    *PLOS ONE* **11**, e0155183 (2016).
+11. Cheng, Y. & Prusoff, W. H. Relationship between the inhibition constant
     ($K_\mathrm{i}$) and the concentration of inhibitor which causes 50 per
     cent inhibition ($\mathrm{I}_{50}$) of an enzymatic reaction.
     *Biochemical Pharmacology* **22**, 3099–3108 (1973).
-11. Kabsch, W. A solution for the best rotation to relate two sets of vectors.
+12. Kabsch, W. A solution for the best rotation to relate two sets of vectors.
     *Acta Crystallographica A* **32**, 922–923 (1976).
-12. Okabe, M. & Ito, K. Color Universal Design: how to make figures and
+13. Okabe, M. & Ito, K. Color Universal Design: how to make figures and
     presentations that are friendly to colorblind people (2008).
     https://jfly.uni-koeln.de/color/ — the palette used throughout.
 
 **This tutorial's own measurements**
 
-13. `reference_results/benchmark_log.md` — every number quoted in this
+14. `reference_results/benchmark_log.md` — every number quoted in this
     notebook, with the conditions that produced it.
 """)
 

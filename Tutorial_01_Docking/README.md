@@ -121,7 +121,7 @@ Tutorial_01_Docking/
     └── test_export_results.py
 ```
 
-Section 14 of the notebook writes `results/docking_results/` and zips it: the
+Section 16 of the notebook writes `results/docking_results/` and zips it: the
 tables, the poses as one SDF per rank, the receptor, and `view_results.py`, a
 PyMOL session that loads the lot and adds `poses_of`, `only` and
 `figure_view`. In Colab the cell offers the zip as a download, which is how
