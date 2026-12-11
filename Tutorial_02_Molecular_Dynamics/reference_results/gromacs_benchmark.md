@@ -363,6 +363,61 @@ demonstrated.
 Pressure continues to fluctuate by over 100 bar RMS, as it must in a system
 of 49,891 atoms, and the mean is again not informative on its own.
 
+### Structural analysis of this trajectory
+
+Produced by running `03_TYK2_MD_Analysis.ipynb` against `run_reference/`
+with `QCA_RUN` set, every cell executing without error. The executed copy is
+not in the repository: it carries 637 kB of embedded outputs, and it needs
+the 182 MB trajectory if any cell is re-run.
+
+| Quantity | Value | tau_int | N_eff |
+|---|---|---|---|
+| Backbone RMSD | 1.554 ± 0.047 Å | 61.5 frames (615 ps) | **16.3** |
+| Ligand heavy-atom RMSD, protein frame | 1.031 ± 0.022 Å | 10.0 frames | 100 |
+| Protein–ligand hydrogen bonds (≥150°) | 0.779 ± 0.032 per frame | 2.5 frames | 406 |
+| Mean RMSF, whole protein | 0.81 Å | — | — |
+| Mean RMSF, binding site | 0.57 Å | — | — |
+
+**The ligand holds its pose.** Maximum displacement 1.90 Å, and 100% of
+frames within 2.0 Å of the starting pose. The binding site is 30% more rigid
+than the protein average. The most mobile residues are peripheral — ASP935
+at 3.23 Å, GLN969, ALA934, and THR890, which is the first modelled residue
+and therefore a free end.
+
+**The backbone RMSD does not support a mean.** Equilibration detection
+reports `converged: False`: the quantity is still drifting at the end of the
+run. Block averaging reports no plateau. With tau_int = 615 ps in 10 ns there
+are only 16 correlation times in the whole trajectory, so N_eff = 16.3, or 2%
+of the 1001 frames. The ±0.047 Å is printed but is not to be quoted, and the
+notebook says so rather than presenting it. The ligand RMSD, at tau_int = 10
+frames and N_eff = 100, is a different matter and its error bar stands.
+
+**Contacts reproduce the docked pose.** 19 of the 20 contacts persisting
+above 50% are also in Tutorial 01's docked pose, and no docked contact failed
+to persist. Thirteen residues are in contact in every frame: LEU903, GLY904,
+GLU905, VAL911, ALA928, ILE960, GLU979, TYR980, VAL981, PRO982, GLY984,
+ASN1028, LEU1030, and ASP1041 of the DFG motif. The single contact the
+docking did not predict is **MET978 at 98%**, a hinge residue — consistent
+with a rigid receptor having cost that interaction.
+
+**The hinge hydrogen bonds are present but bent**, which is why the table of
+angular criteria in Section 12 matters more than the single number above.
+
+**Water site occupancy**, the question Tutorial 01 left open:
+
+| Crystallographic water | Simulation resid | Site occupied | Original molecule retained |
+|---|---|---|---|
+| HOH 1340 | 1218 | **91%** | 7% |
+| HOH 1325 | 1203 | **71%** | 3% |
+
+Both positions stay hydrated while the molecules that started in them leave
+almost completely. That gap is the result: a docking model's rigid water
+stands for a position, not for a molecule, so 91% and 71% occupancy is
+support for Tutorial 01's decision, and 7% and 3% retention says nothing
+against it. The measurement discriminates — 71% is well clear of the 91%
+site and of the ceiling — which is what the bridging-water count it replaced
+could not do.
+
 ### Post-processing
 
 `md.xtc` is the raw output and `md_whole.xtc` is the one to analyse:
@@ -527,7 +582,100 @@ instead of 890–1177. Every residue-based selection downstream — the DFG
 aspartate, the binding-site list inherited from Tutorial 01, every figure axis
 — then matched nothing and returned `nan` **without raising**. Caught by
 printing `universe.residues.resids` and finding `resid 901` absent. The
-numbering is now preserved verbatim, and the analysis notebook checks for it.
+numbering is now preserved verbatim in the structure files.
+
+**It came back by another route, and this entry previously claimed a check
+that did not exist.** The `.gro` keeps the crystallographic numbering, but the
+`.tpr` does not: GROMACS stores residues numbered from 1 in the run input, and
+`MDAnalysis.Universe(md.tpr, md_whole.xtc)` therefore reports 1–288 again, no
+matter how the structure was built. The analysis notebook was not checking
+for it — the sentence that said so was written from intent rather than from
+a test, and the first real run against the 10 ns trajectory produced a
+contact table in which all twenty persistent contacts were labelled "new in
+MD" and none matched the docked pose.
+
+`analysis_md.load_universe` now restores the numbering from the `.gro` beside
+the trajectory, verifying residue count and residue names before transferring
+it, and prints a warning if protein residues still start at 1. Two further
+defects of the same family were found in the same pass, and follow next.
+
+### Hydrogen bonds the protein could not donate
+
+The analysis reported 0.237 hydrogen bonds per frame between protein and
+ligand, and listed exactly one donor-acceptor pair. For an ATP-competitive
+inhibitor whose whole binding mode rests on the hinge, that should have been
+read as a null result demanding explanation rather than a measurement.
+
+Cause: `HydrogenBondAnalysis.guess_hydrogens` keeps hydrogens whose partial
+charge exceeds **0.3 e**. In ff14SB the backbone amide hydrogen carries
+**0.2719 e** and so fails that test, while the ligand's amide hydrogens carry
+0.3305 e and pass. Every hydrogen the protein could donate was therefore
+absent from the donor list — 232 hydrogens selected out of the protein's
+~2,300 — and the analysis ran to completion reporting only the bonds the
+ligand donates. Nothing in the output indicated a missing half.
+
+Measured by hand, the hinge pair is present and strong:
+
+| interaction | d(D–A) | angle(D–H···A) | within 3.5 Å |
+|---|---|---|---|
+| VAL981 N–H···N1 (ligand pyridine) | 3.21 Å | 150° | 89% of frames |
+| ligand N2–H···O VAL981 | 2.91 Å | 137° | 99% of frames |
+
+`polar_selections` now defines a polar hydrogen as one bonded to nitrogen or
+oxygen, read from the bonds in the `.tpr`, and selects heavy atoms by mass
+(13.5–16.5 u) rather than by type name, because the protein uses ff14SB types
+(`N`, `O`) and the ligand GAFF2 types (`ns`, `nb`, `o`). That definition does
+not depend on a force field's charge conventions.
+
+**A second finding came out of the fix.** Both hinge bonds sit almost exactly
+at the conventional 150° criterion, so the reported occupancy is decided as
+much by that convention as by the trajectory:
+
+| criterion | bonds per frame |
+|---|---|
+| ≥ 120° | 1.81 |
+| ≥ 130° | 1.60 |
+| ≥ 140° | 1.26 |
+| ≥ 150° | 0.78 |
+
+The distances say the contact is present nearly always; the angles say it is
+bent. The notebook now reports all four criteria rather than one number.
+
+### A water measurement that could not fail
+
+The notebook passed `CRYSTAL_WATERS = [1340, 1325]` to a function that
+**ignored the argument**, counted every water within 3.5 Å of the ligand, got
+13.2 per frame, and concluded that this supported Tutorial 01's decision to
+retain two crystallographic waters. Three things were wrong, in increasing
+order of seriousness.
+
+First, the identifiers. `pdb2gmx` and `gmx solvate` renumber every water
+sequentially, so SOL resid 1340 in the trajectory is an arbitrary bulk water,
+not crystallographic HOH 1340. Had the function used the argument, it would
+have measured the wrong molecules and said nothing unusual. The mapping is
+recoverable only because the retained waters are merged ahead of the bulk
+solvent — `topol.top` lists them as separate SOL blocks of 118 and 14,915 —
+so the n-th water of `protein_waters.pdb` is the n-th SOL residue:
+HOH 1340 → resid 1218, HOH 1325 → resid 1203.
+
+Second, the quantity. Counting waters *near the ligand* answers a far easier
+question than the one being asked.
+
+Third, and the reason this is recorded as a defect rather than an
+imprecision: **the replacement measurement could not fail either.** Counting
+waters that bridge ligand and protein — in contact with both at once — gave
+12.1 per frame out of 13.2 near the ligand, i.e. 91%. In a pocket walled by
+protein, almost any water near the ligand touches the protein too, so the
+number would have come out much the same had both structural waters left in
+the first picosecond. A test that cannot come out negative is not evidence,
+however sound its definition.
+
+`water_site_occupancy` now asks a question with a possible answer of no: is
+each site still occupied, measured in the protein's frame by the same
+superposition used for ligand RMSD, and separately, is the *original*
+molecule the one still there. The gap between those two numbers is itself
+the teaching point, since water exchanges on a timescale of tens of
+picoseconds while a site can stay filled throughout.
 
 ### Protein split across the periodic boundary
 

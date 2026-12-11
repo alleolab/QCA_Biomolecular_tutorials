@@ -458,6 +458,27 @@ def protein_ligand_contacts(universe, *, ligand: str = "resname LIG",
     return {"contacts": rows, "n_frames": n_frames, "cutoff": cutoff}
 
 
+def _count_by_type(universe, table) -> np.ndarray:
+    """count_by_type, but for a table already filtered by angle.
+
+    MDAnalysis's own `count_by_type` re-reads the unfiltered results, so it
+    would report pairs that the angular criterion excluded.
+    """
+    if table.size == 0:
+        return np.empty((0, 3), dtype=object)
+    donors = universe.atoms[table[:, 1].astype(int)]
+    acceptors = universe.atoms[table[:, 3].astype(int)]
+    labels = [f"{d.resname}:{d.type}\t{a.resname}:{a.type}"
+              for d, a in zip(donors, acceptors)]
+    unique, totals = np.unique(labels, return_counts=True)
+    rows = []
+    for label, total in zip(unique, totals):
+        donor, acceptor = label.split("\t")
+        rows.append([donor, acceptor, str(int(total))])
+    rows.sort(key=lambda row: -int(row[2]))
+    return np.array(rows, dtype=object)
+
+
 def polar_selections(universe, region: str) -> dict:
     """Donor, hydrogen and acceptor selections, defined by chemistry not charge.
 
@@ -499,32 +520,52 @@ def hydrogen_bonds(universe, *, ligand: str = "resname LIG",
     region = f"(protein or {ligand})"
     selections = polar_selections(universe, region)
 
-    def run_at(angle):
-        analysis = HydrogenBondAnalysis(
-            universe,
-            between=[ligand, "protein"],
-            donors_sel=selections["donors"],
-            hydrogens_sel=selections["hydrogens"],
-            acceptors_sel=selections["acceptors"],
-            d_a_cutoff=d_a_cutoff,
-            d_h_a_angle_cutoff=angle,
-        )
-        analysis.run()
-        return analysis
+    # One pass, at the loosest criterion asked for, and the stricter ones are
+    # obtained by filtering its table. Each pass reads all 1001 frames and
+    # searches 50,000 atoms, so running it once per criterion made this the
+    # slowest cell in the notebook for no reason: MDAnalysis already records
+    # the D-H...A angle of every bond it finds, in column 5 of
+    # `results.hbonds`. Filtering that is exact, not an approximation - a bond
+    # at 152 degrees is in the 150 degree set by definition.
+    loosest = min(list(angle_sensitivity) + [angle_cutoff])
+    analysis = HydrogenBondAnalysis(
+        universe,
+        between=[ligand, "protein"],
+        donors_sel=selections["donors"],
+        hydrogens_sel=selections["hydrogens"],
+        acceptors_sel=selections["acceptors"],
+        d_a_cutoff=d_a_cutoff,
+        d_h_a_angle_cutoff=loosest,
+    )
+    analysis.run()
 
-    analysis = run_at(angle_cutoff)
-    per_frame = analysis.count_by_time()
+    table = analysis.results.hbonds
+    frames = np.unique(analysis.frames)
+    n_frames = len(analysis.frames)
 
-    sensitivity = {}
-    for angle in angle_sensitivity:
-        if angle == angle_cutoff:
-            sensitivity[angle] = float(per_frame.mean())
-        else:
-            sensitivity[angle] = float(run_at(angle).count_by_time().mean())
+    def counts_at(angle):
+        """Hydrogen bonds per frame, for bonds at or above `angle`."""
+        if table.size == 0:
+            return np.zeros(n_frames)
+        kept = table[table[:, 5] >= angle]
+        per_frame = np.zeros(n_frames)
+        if kept.size:
+            found, totals = np.unique(kept[:, 0], return_counts=True)
+            index = np.searchsorted(frames, found.astype(int))
+            per_frame[index] = totals
+        return per_frame
+
+    per_frame = counts_at(angle_cutoff)
+    sensitivity = {angle: float(counts_at(angle).mean())
+                   for angle in angle_sensitivity}
+
+    kept_at_cutoff = (table[table[:, 5] >= angle_cutoff]
+                      if table.size else table)
+    by_type = _count_by_type(universe, kept_at_cutoff)
 
     return {"per_frame": per_frame,
             "estimate": estimate(per_frame.astype(float)),
-            "by_type": analysis.count_by_type(),
+            "by_type": by_type,
             "n_donors": universe.select_atoms(selections["donors"]).n_atoms,
             "n_polar_hydrogens": universe.select_atoms(selections["hydrogens"]).n_atoms,
             "angle_sensitivity": sensitivity,
@@ -606,6 +647,136 @@ def bridging_waters(universe, *, ligand: str = "resname LIG",
         result["tracked_distances_A"] = np.array(tracked)
         result["tracked_resids"] = list(track_resids)
     return result
+
+
+def map_crystallographic_waters(protein_waters_pdb, universe) -> dict:
+    """Crystallographic HOH id -> the SOL residue id it became in the simulation.
+
+    This mapping has to be built, not assumed, and it is the part everyone
+    gets wrong. `gmx pdb2gmx` and `gmx solvate` renumber every water
+    sequentially, so a crystallographic id such as HOH 1340 does not appear
+    anywhere in the trajectory. Selecting "resid 1340" there picks up an
+    unrelated bulk water that happens to land on that number, and every
+    measurement about it looks completely normal.
+
+    What makes the mapping recoverable is order. The retained crystallographic
+    waters are merged ahead of the bulk solvent - `topol.top` lists them as a
+    separate, earlier SOL block - so the n-th water in `protein_waters.pdb` is
+    the n-th SOL residue in the system.
+    """
+    first_sol = int(universe.select_atoms("resname SOL").residues.resids.min())
+
+    order = []
+    with open(protein_waters_pdb) as handle:
+        for line in handle:
+            if line.startswith(("ATOM", "HETATM")) and line[17:20].strip() == "HOH":
+                resid = int(line[22:27])
+                if not order or order[-1] != resid:
+                    order.append(resid)
+
+    return {crystal_id: first_sol + index
+            for index, crystal_id in enumerate(order)}
+
+
+def water_site_occupancy(universe, *, site_resids: list[int],
+                         ligand: str = "resname LIG",
+                         protein: str = "backbone",
+                         site_radius: float = 1.5,
+                         reference_frame: int = 0) -> dict:
+    """Does a water stay where a given water started, in the protein's frame?
+
+    This is the measurement that can come out negative, which is what makes
+    it worth doing. Counting waters near the ligand, or even waters bridging
+    ligand and protein, cannot fail in a pocket lined by protein: the answer
+    is a dozen whatever happens. Asking whether one particular SITE is still
+    occupied has an answer that is sometimes no.
+
+    Two numbers are reported per site, and the difference between them is the
+    point:
+
+    `occupancy` asks whether ANY water oxygen is within `site_radius` of the
+    site. That is what mattered to Tutorial 01, which needed a water at that
+    position to reproduce the binding mode and did not care which one.
+
+    `original_retained` asks whether the water that started there is the one
+    still there. Water exchanges on a picosecond to nanosecond timescale, so
+    a site can stay filled throughout while its occupant is replaced many
+    times. A high occupancy with a low retention is the normal, and
+    interesting, result.
+
+    Positions are compared in the protein's frame, by the same superposition
+    `ligand_rmsd` uses: the complex tumbles in the box, so a site fixed in
+    laboratory coordinates would drift away from the protein and report an
+    empty site for purely geometric reasons. The site is carried into each
+    frame rather than the waters carried out of it, which keeps the periodic
+    boundary handling valid.
+    """
+    from MDAnalysis.analysis import align
+    from MDAnalysis.lib.distances import distance_array
+
+    oxygens = universe.select_atoms("resname SOL and name OW")
+    if oxygens.n_atoms == 0:
+        oxygens = universe.select_atoms("resname SOL and type O")
+
+    # Check the site ids before anything else. This is the specific mistake
+    # the function exists to prevent - a crystallographic id passed straight
+    # through - so its message has to be the one that surfaces, not a generic
+    # complaint about some other selection.
+    tracked = {}
+    for resid in site_resids:
+        group = universe.select_atoms(f"resname SOL and resid {resid} and name OW")
+        if group.n_atoms != 1:
+            raise ValueError(
+                f"SOL resid {resid} does not select exactly one water oxygen "
+                f"({group.n_atoms} found). Pass resids in SIMULATION "
+                f"numbering - see map_crystallographic_waters.")
+        tracked[resid] = group
+
+    ligand_group = _require(universe, ligand, "the ligand")
+    protein_group = _require(universe, protein, "the protein backbone")
+
+    universe.trajectory[reference_frame]
+    reference_protein = protein_group.positions.copy()
+    reference_centre = reference_protein.mean(axis=0)
+    site_positions = {resid: group.positions[0].copy()
+                      for resid, group in tracked.items()}
+
+    nearest = {resid: [] for resid in site_resids}
+    original = {resid: [] for resid in site_resids}
+    to_ligand = {resid: [] for resid in site_resids}
+    times = []
+
+    for ts in universe.trajectory:
+        centre = protein_group.positions.mean(axis=0)
+        rotation, _ = align.rotation_matrix(
+            protein_group.positions - centre, reference_protein - reference_centre)
+        # Carry each site forward into this frame, the inverse of the
+        # superposition applied in ligand_rmsd.
+        for resid, site in site_positions.items():
+            here = ((site - reference_centre) @ rotation + centre).reshape(1, 3)
+            nearest[resid].append(float(distance_array(
+                here, oxygens.positions, box=universe.dimensions).min()))
+            original[resid].append(float(distance_array(
+                here, tracked[resid].positions, box=universe.dimensions)[0, 0]))
+            to_ligand[resid].append(float(distance_array(
+                tracked[resid].positions, ligand_group.positions,
+                box=universe.dimensions).min()))
+        times.append(float(ts.time))
+
+    sites = {}
+    for resid in site_resids:
+        near_arr = np.array(nearest[resid])
+        own_arr = np.array(original[resid])
+        sites[resid] = {
+            "distance_to_nearest_water_A": near_arr,
+            "distance_of_original_water_A": own_arr,
+            "original_water_to_ligand_A": np.array(to_ligand[resid]),
+            "occupancy": float(np.mean(near_arr <= site_radius)),
+            "original_retained": float(np.mean(own_arr <= site_radius)),
+        }
+
+    return {"time_ps": np.array(times), "sites": sites,
+            "site_radius": site_radius, "n_frames": len(times)}
 
 
 def radius_of_gyration(universe, *, selection: str = "protein") -> dict:

@@ -159,3 +159,87 @@ def test_selection_works_across_both_naming_conventions(toy_system):
     """
     donors = toy_system.select_atoms(selections(toy_system)["donors"])
     assert set(donors.types) == {"N", "ns"}
+
+
+# ---------------------------------------------- crystallographic water mapping
+
+WATER_PDB = """REMARK   a cut-down protein_waters.pdb
+ATOM      1  N   VAL A 981      10.000  10.000  10.000  1.00 20.00           N
+ATOM      2  OD1 ASP A1041      12.000  10.000  10.000  1.00 20.00           O
+HETATM    3  O   HOH A1301      20.000  20.000  20.000  1.00 30.00           O
+HETATM    4  O   HOH A1302      21.000  20.000  20.000  1.00 30.00           O
+HETATM    5  O   HOH A1318      22.000  20.000  20.000  1.00 30.00           O
+HETATM    6  O   HOH A1325      23.000  20.000  20.000  1.00 30.00           O
+HETATM    7  O   HOH A1340      24.000  20.000  20.000  1.00 30.00           O
+END
+"""
+
+
+@pytest.fixture
+def water_universe(tmp_path):
+    """A universe whose SOL residues start at 1179, as the real system's do."""
+    n_waters = 5
+    universe = mda.Universe.empty(
+        n_atoms=n_waters, n_residues=n_waters,
+        atom_resindex=list(range(n_waters)),
+        residue_segindex=[0] * n_waters, trajectory=True)
+    universe.add_TopologyAttr("names", ["OW"] * n_waters)
+    universe.add_TopologyAttr("types", ["OW"] * n_waters)
+    universe.add_TopologyAttr("masses", [16.0] * n_waters)
+    universe.add_TopologyAttr("resnames", ["SOL"] * n_waters)
+    universe.add_TopologyAttr("resids", list(range(1179, 1179 + n_waters)))
+    universe.add_TopologyAttr("segids", ["A"])
+    universe.atoms.positions = np.zeros((n_waters, 3))
+
+    pdb = tmp_path / "protein_waters.pdb"
+    pdb.write_text(WATER_PDB)
+    return universe, pdb
+
+
+def test_crystallographic_ids_map_to_sequential_sol_resids(water_universe):
+    universe, pdb = water_universe
+    mapping = amd.map_crystallographic_waters(pdb, universe)
+    assert mapping == {1301: 1179, 1302: 1180, 1318: 1181,
+                       1325: 1182, 1340: 1183}
+
+
+def test_mapping_starts_at_the_first_sol_residue_not_at_one(water_universe):
+    """The off-by-many that would silently select bulk solvent."""
+    universe, pdb = water_universe
+    mapping = amd.map_crystallographic_waters(pdb, universe)
+    assert min(mapping.values()) == 1179
+
+
+def test_mapping_ignores_protein_atoms(water_universe):
+    """VAL and ASP lines must not consume a slot and shift every water."""
+    universe, pdb = water_universe
+    mapping = amd.map_crystallographic_waters(pdb, universe)
+    assert mapping[1301] == 1179, "a protein atom was counted as a water"
+    assert 981 not in mapping and 1041 not in mapping
+
+
+def test_mapping_counts_residues_not_atoms(tmp_path, water_universe):
+    """Real waters carry OW/HW1/HW2; three lines are one site, not three."""
+    universe, _ = water_universe
+    pdb = tmp_path / "three_atom_waters.pdb"
+    pdb.write_text(
+        "HETATM    1  O   HOH A1301      20.000  20.000  20.000\n"
+        "HETATM    2  H1  HOH A1301      20.900  20.000  20.000\n"
+        "HETATM    3  H2  HOH A1301      19.700  20.900  20.000\n"
+        "HETATM    4  O   HOH A1302      23.000  20.000  20.000\n"
+        "END\n")
+    mapping = amd.map_crystallographic_waters(pdb, universe)
+    assert mapping == {1301: 1179, 1302: 1180}
+
+
+def test_site_occupancy_refuses_a_crystallographic_id(water_universe):
+    """The guard on the mistake this whole mapping exists to prevent.
+
+    Resid 1340 is a crystallographic id. In the simulation it is either
+    absent or an unrelated bulk water, so passing it unmapped must raise
+    rather than quietly measure the wrong molecule.
+    """
+    universe, _ = water_universe
+    with pytest.raises(ValueError, match="SIMULATION numbering"):
+        amd.water_site_occupancy(universe, site_resids=[1340],
+                                 ligand="resname SOL")
