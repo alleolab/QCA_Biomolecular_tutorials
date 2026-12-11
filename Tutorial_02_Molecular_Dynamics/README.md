@@ -16,15 +16,25 @@ are the starting point here.
 
 ## Start here
 
-On the cluster, from this directory:
+From this directory:
 
 ```bash
-export GMX=$QCA_ENV/gmx2026/bin/gmx
-export PYTHON=$QCA_ENV/gmx/bin/python
+export QCA_ENV=/path/to/QCA_Biomolecular_tutorials/env
 
 bash scripts/build_system.sh        # ~5 min: ligand, protein, solvate, ions
 bash scripts/run_md.sh all          # ~50 min: EM, NVT, NPT, benchmark, MD
 ```
+
+`QCA_ENV` is the prefix of the micromamba environment described under
+**Environment** below; the scripts take `$QCA_ENV/gmx2026/bin/gmx` and
+`$QCA_ENV/gmx/bin/python` from it. If GROMACS and Python are already on your
+`PATH` — a module load, an activated conda environment, a system install —
+leave `QCA_ENV` unset and they will be used. To point at one binary without
+building the whole environment, set `GMX` and `PYTHON` directly; they take
+precedence over `QCA_ENV`.
+
+Nothing in the scripts assumes a particular machine: each finds the tutorial
+directory from its own location, so a checkout works wherever it is placed.
 
 Or follow the notebooks, which explain every decision before making it:
 
@@ -204,6 +214,16 @@ no provenance worth trusting for teaching material.
 **One cluster-specific trap:** `OMP_NUM_THREADS=8` is set globally in the
 shared profile, and GROMACS refuses to start when it disagrees with `-ntomp`.
 `run_md.sh` exports it to match.
+
+### The machine these numbers come from
+
+Every measurement in `reference_results/gromacs_benchmark.md` was made on the
+course's shared workstation, with the environment at
+`<course root>/QCA_Biomolecular_tutorials/env` under the account that hosts
+it. The exact prefix is a property of that machine, not of this tutorial, so
+it is not written into any script: export `QCA_ENV` to it before running, or
+ask whoever administers the machine what it is. Everything here runs
+identically on any Linux host with the packages above.
 
 ---
 

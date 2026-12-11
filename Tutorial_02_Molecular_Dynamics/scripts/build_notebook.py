@@ -200,14 +200,31 @@ build. The cell below finds out what is actually available.
 """)
 
     b.code(r'''
-import os, subprocess, sys
+import os, shutil, subprocess, sys
 from pathlib import Path
 
-# Set these if your paths differ.
-ENV = Path(os.environ.get(
-    "QCA_ENV",
-    "/home/valter/MCM_QCA_2026/leonardo/QCA_Biomolecular_tutorials/env"))
-GMX = os.environ.get("GMX", str(ENV / "gmx2026" / "bin" / "gmx"))
+# Finding GROMACS, in order of preference:
+#   1. $GMX                  - the gmx binary, named outright
+#   2. $QCA_ENV              - a prefix holding gmx2026/bin/gmx
+#   3. whatever is on $PATH  - a module load, a conda env, a system install
+# On the course cluster, export QCA_ENV=<prefix>/QCA_Biomolecular_tutorials/env
+# before starting Jupyter; the README records the exact path.
+ENV = Path(os.environ["QCA_ENV"]) if os.environ.get("QCA_ENV") else None
+
+if os.environ.get("GMX"):
+    GMX = os.environ["GMX"]
+elif ENV is not None:
+    GMX = str(ENV / "gmx2026" / "bin" / "gmx")
+else:
+    GMX = shutil.which("gmx") or shutil.which("gmx_mpi") or "gmx"
+
+if shutil.which(GMX) is None and not Path(GMX).is_file():
+    raise SystemExit(
+        f"GROMACS not found as {GMX!r}.\n"
+        f"Set QCA_ENV to the environment prefix, or GMX to the gmx binary:\n"
+        f"    import os; os.environ['GMX'] = '/path/to/gmx'\n"
+        f"then re-run this cell."
+    )
 
 TUTORIAL = Path.cwd()
 if not (TUTORIAL / "mdp").is_dir():

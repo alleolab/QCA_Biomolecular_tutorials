@@ -1,0 +1,14 @@
+# Shell scripts run on Linux clusters: never give them CRLF, whatever the
+# checkout platform does. A CRLF shebang line makes bash fail with an
+# unreadable "$'\r': command not found".
+*.sh text eol=lf
+
+# Same reasoning for the GROMACS parameter files, which are read by gmx.
+*.mdp text eol=lf
+
+# Notebooks and data files: let git handle them as text, but do not rewrite
+# the structural files below.
+*.pdb -text
+*.sdf -text
+*.pdbqt -text
+*.xtc binary

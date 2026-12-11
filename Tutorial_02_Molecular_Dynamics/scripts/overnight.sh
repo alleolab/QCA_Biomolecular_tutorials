@@ -20,11 +20,31 @@
 
 set -uo pipefail
 
-E=/home/valter/MCM_QCA_2026/leonardo/QCA_Biomolecular_tutorials/env
-T=/home/valter/MCM_QCA_2026/leonardo/QCA_Biomolecular_tutorials/Tutorial_02_Molecular_Dynamics
-export PATH=$E/gmx/bin:$PATH
-export GMX=${GMX:-$E/gmx2026/bin/gmx}
-export PYTHON=${PYTHON:-$E/gmx/bin/python}
+# Where things are. The tutorial directory is wherever this script lives, so
+# the script works from any checkout and no path has to be edited.
+#
+# The software environment is not discoverable the same way: set QCA_ENV to a
+# prefix holding gmx2026/bin/gmx and gmx/bin/python, or set GMX and PYTHON
+# directly. With neither, whatever `gmx` and `python3` are on PATH are used.
+# See the README for the layout this expects and the paths used on the
+# machine these runs were measured on.
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+T="$(dirname "$HERE")"
+
+if [ -n "${QCA_ENV:-}" ]; then
+    export PATH=$QCA_ENV/gmx/bin:$PATH
+    export GMX=${GMX:-$QCA_ENV/gmx2026/bin/gmx}
+    export PYTHON=${PYTHON:-$QCA_ENV/gmx/bin/python}
+else
+    export GMX=${GMX:-gmx}
+    export PYTHON=${PYTHON:-python3}
+fi
+
+command -v "$GMX" > /dev/null 2>&1 || {
+    echo "FATAL: GROMACS not found as '$GMX'." >&2
+    echo "Set QCA_ENV to your environment prefix, or GMX to the gmx binary." >&2
+    exit 1
+}
 
 NS=${NS:-10}             # nanoseconds for the reference trajectory
 NT=${NT:-16}             # threads; polite on a machine others are using
