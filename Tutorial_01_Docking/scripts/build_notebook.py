@@ -105,6 +105,43 @@ because the rest of the notebook turns on it.
 """)
 
 # ==========================================================================
+# The figure is hotlinked from the source course's repository rather than
+# copied into ours. It is the published figure from Huey et al. (2007), so
+# re-hosting it would mean redistributing a journal figure; linking leaves it
+# where its authors put it. The cost is that it needs a network connection to
+# display, which Colab has anyway.
+md(r"""
+<figure style="text-align: center; margin: 1.5em 0;">
+  <img src="https://raw.githubusercontent.com/pb3lab/ibm3202/master/images/docking_01.png"
+       alt="Thermodynamic cycle for protein-ligand binding: the unbound ligand
+            and protein each reorganise into their bound conformations, and the
+            two bound conformations then associate."
+       style="max-width: 680px; width: 100%; height: auto;">
+  <figcaption style="text-align: left; max-width: 680px; margin: 0.8em auto 0;
+                     font-size: 0.92em; line-height: 1.5;">
+    <b>Figure 1.</b> In molecular docking, binding is evaluated in two steps:
+    <b>(A)</b> the energetics of taking the unbound ligand and target to the
+    conformations they adopt in the complex, and <b>(B)</b> the energetics of
+    association once they are in those conformations.
+    <br><br>
+    The equation decomposes &Delta;<i>G</i> into intramolecular terms for the
+    ligand (L&ndash;L) and the protein (P&ndash;P), the intermolecular term
+    (P&ndash;L), and a conformational entropy term. Read it as the shape of
+    the problem rather than as the formula this tutorial uses: it is
+    AutoDock&nbsp;4's decomposition, and we run AutoDock&nbsp;Vina, whose
+    scoring function is fitted differently. What carries over is which parts
+    are computed and which are assumed away &mdash; the two unbound-to-bound
+    columns on the left are the ones docking barely treats at all.
+    <br><br>
+    Figure from Huey R <i>et al.</i> (2007)
+    <i>J Comput Chem</i> <b>28</b>(6), 1145&ndash;1152, as reproduced in the
+    <a href="https://github.com/pb3lab/ibm3202">IBM3202 course materials</a>
+    this tutorial is derived from.
+  </figcaption>
+</figure>
+""")
+
+# ==========================================================================
 md(r"""
 ---
 
