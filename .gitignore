@@ -1,6 +1,10 @@
 # Instructor material (answers to discussion questions) - never publish
 instructor/
 
+# Source and background material this course is derived from, kept for
+# reference but not ours to redistribute
+references/
+
 # Python
 __pycache__/
 *.pyc
