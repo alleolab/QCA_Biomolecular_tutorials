@@ -28,7 +28,7 @@ def script_text():
     """The PyMOL script exactly as a student receives it."""
     return ex.PYMOL_SCRIPT.format(
         site_selection="+".join(str(r) for r in ex.SITE_RESIDUES),
-        frame_spacing_ps=50.0)
+        frame_spacing_ps=50.0, n_solvent=45195)
 
 
 # ------------------------------------------------------- finding itself
@@ -181,3 +181,128 @@ def test_water_sites_pdb_says_they_are_positions(tmp_path):
     path = tmp_path / "water_sites.pdb"
     ex._write_water_sites(path, {1340: (1.0, 2.0, 3.0)})
     assert "not" in path.read_text() and "molecules" in path.read_text()
+
+
+# ------------------------------------------ the bundle describing itself
+#
+# The exporter's defaults point at run/, which on a machine that has also
+# done a smoke test is a 21-frame trajectory and not the production one.
+# Exporting from it succeeds and produces a complete, well-formed bundle;
+# the only trace is trajectory.dcd at 283 kB instead of 11 MB. That is how a
+# five-frame bundle reached a viewing check once. These tests hold the two
+# things that would have caught it: the console output states the simulated
+# span, and the delivered file is counted rather than trusted.
+
+
+def test_the_listing_states_the_span_not_only_file_sizes(tmp_path):
+    bundle = tmp_path / "md_trajectory"
+    bundle.mkdir()
+    (bundle / "trajectory.dcd").write_bytes(b"x" * 2048)
+    listing = ex.describe(bundle, {"n_frames": 201, "n_atoms": 4696,
+                                   "spacing_ps": 50.0, "span_ns": 10.05})
+    assert "201 frames" in listing
+    assert "10.1 ns" in listing
+    assert "50 ps per frame" in listing
+
+
+def test_a_short_export_is_visible_in_the_listing(tmp_path):
+    """The five-frame bundle must not read like the ten-nanosecond one."""
+    bundle = tmp_path / "md_trajectory"
+    bundle.mkdir()
+    (bundle / "trajectory.dcd").write_bytes(b"x" * 2048)
+    short = ex.describe(bundle, {"n_frames": 5, "n_atoms": 4696,
+                                 "spacing_ps": 50.0, "span_ns": 0.25})
+    assert "5 frames" in short
+    assert "0.2 ns" in short
+    assert "10.0 ns" not in short
+
+
+def test_the_listing_without_stats_is_unchanged(tmp_path):
+    """describe() is still callable the old way, for a bundle alone."""
+    bundle = tmp_path / "md_trajectory"
+    bundle.mkdir()
+    (bundle / "trajectory.dcd").write_bytes(b"x" * 2048)
+    assert "frames" not in ex.describe(bundle)
+
+
+def test_the_readme_template_states_frames_in_the_form_stats_reads():
+    """bundle_stats parses README.txt; the two must not drift apart."""
+    import re
+
+    readme = ex.README.format(n_frames=201, frame_spacing_ps=50.0,
+                              n_solvent=45195, n_total=49891, stride=5)
+    found = re.search(r"(\d+) frames, (\d+(?:\.\d+)?) ps apart", readme)
+    assert found is not None, "bundle_stats could not find the frame count"
+    assert int(found.group(1)) == 201
+    assert float(found.group(2)) == 50.0
+
+
+def _written_bundle(tmp_path, n_frames, claimed=None):
+    """A minimal bundle: two atoms over n_frames, plus a README."""
+    mda = pytest.importorskip("MDAnalysis")
+    import numpy as np
+
+    bundle = tmp_path / "md_trajectory"
+    bundle.mkdir()
+    universe = mda.Universe.empty(2, n_residues=1, atom_resindex=[0, 0],
+                                  trajectory=True)
+    universe.add_TopologyAttr("name", ["C", "O"])
+    universe.add_TopologyAttr("type", ["C", "O"])
+    universe.add_TopologyAttr("resname", ["LIG"])
+    universe.add_TopologyAttr("resid", [1])
+    universe.atoms.positions = np.zeros((2, 3))
+    universe.atoms.write(str(bundle / "complex.pdb"))
+    with mda.Writer(str(bundle / "trajectory.dcd"), n_atoms=2) as writer:
+        for step in range(n_frames):
+            universe.atoms.positions = np.full((2, 3), float(step))
+            writer.write(universe.atoms)
+    (bundle / "README.txt").write_text(
+        ex.README.format(n_frames=n_frames if claimed is None else claimed,
+                         frame_spacing_ps=50.0, n_solvent=45195,
+                         n_total=49891, stride=5),
+        encoding="utf-8")
+    return bundle
+
+
+def test_stats_counts_the_delivered_file(tmp_path):
+    bundle = _written_bundle(tmp_path, 7)
+    stats = ex.bundle_stats(bundle)
+    assert stats["n_frames"] == 7
+    assert stats["n_atoms"] == 2
+    assert stats["spacing_ps"] == 50.0
+    assert stats["span_ns"] == pytest.approx(0.35)
+
+
+def test_stats_refuses_a_bundle_that_misstates_its_own_length(tmp_path):
+    """A README claiming 201 frames over a 7-frame file is the real danger."""
+    bundle = _written_bundle(tmp_path, 7, claimed=201)
+    with pytest.raises(ValueError, match="holds 7 frames but README"):
+        ex.bundle_stats(bundle)
+
+
+def test_stats_refuses_a_readme_it_cannot_read(tmp_path):
+    bundle = _written_bundle(tmp_path, 3)
+    (bundle / "README.txt").write_text("nothing useful here",
+                                       encoding="utf-8")
+    with pytest.raises(ValueError, match="does not state the frame count"):
+        ex.bundle_stats(bundle)
+
+
+def test_the_solvent_count_is_measured_not_typed(script_text):
+    """md_help told students 45,099 solvent atoms; the system has 45,195.
+
+    The number was written into the script by hand while README.txt got the
+    computed one, so the two files disagreed and the one a student reads
+    inside PyMOL was the wrong one. It is now substituted from the same
+    subtraction the README uses.
+    """
+    assert "45,195 solvent atoms" in script_text
+    assert "45,099" not in script_text
+
+
+def test_a_different_system_changes_the_count(script_text):
+    """A hardcoded number would survive being given a different system."""
+    other = ex.PYMOL_SCRIPT.format(
+        site_selection="901", frame_spacing_ps=50.0, n_solvent=1234)
+    assert "1,234 solvent atoms" in other
+    assert "45,195" not in other

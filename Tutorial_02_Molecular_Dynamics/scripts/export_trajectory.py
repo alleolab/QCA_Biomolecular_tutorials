@@ -1,7 +1,7 @@
 """Package the production trajectory for viewing in PyMOL.
 
 A 182 MB trajectory of 49,891 atoms is not something to open in a molecular
-viewer, and most of it is of no interest once the analysis is done: 45,099 of
+viewer, and most of it is of no interest once the analysis is done: 45,195 of
 those atoms are solvent. This module writes a viewing bundle instead - the
 protein and the ligand, superimposed frame by frame so the complex does not
 tumble, sampled every 50 ps - and the PyMOL script that opens it.
@@ -26,6 +26,7 @@ reads both without a plugin, which `.xtc` cannot be relied on for.
 
 from __future__ import annotations
 
+import re
 import shutil
 from pathlib import Path
 
@@ -248,7 +249,8 @@ def md_help():
     print("")
     print("What is in the bundle")
     print("-" * 68)
-    print("  protein and ligand only; the 45,099 solvent atoms are not here")
+    print("  protein and ligand only; the {n_solvent:,} solvent atoms "
+          "are not here")
     print("  every frame superimposed on the first by backbone, so what you")
     print("  see is internal motion, not tumbling in the box")
     print(f"  {{cmd.count_states('tyk2')}} frames, "
@@ -399,7 +401,8 @@ def export_bundle(tpr, xtc, *, out_dir, stride: int = 5,
     script.write_text(
         PYMOL_SCRIPT.format(
             site_selection="+".join(str(r) for r in site_residues),
-            frame_spacing_ps=frame_spacing_ps),
+            frame_spacing_ps=frame_spacing_ps,
+            n_solvent=n_solvent),
         encoding="utf-8", newline="\n")
 
     (out_dir / "README.txt").write_text(
@@ -437,7 +440,49 @@ def make_zip(bundle_dir) -> Path:
     return Path(archive)
 
 
-def describe(bundle_dir) -> str:
+def bundle_stats(bundle_dir) -> dict:
+    """Reopen the written bundle as PyMOL will, and say what it holds.
+
+    This exists because of a mistake worth keeping a guard against. The
+    exporter's defaults point at `run/`, which on a machine that has also
+    done a short smoke test is a 21-frame trajectory rather than the 10 ns
+    production one. Exporting from it succeeds: the bundle is complete and
+    well formed, every file is there, and the only difference is that
+    trajectory.dcd is 283 kB instead of 11 MB. The console output was a list
+    of file sizes, so nothing said how much simulated time had been exported,
+    and a five-frame bundle looked like a normal one.
+
+    So the frame count is now measured from the delivered file rather than
+    from the loop that wrote it, and cross-checked against what README.txt
+    tells the student. Those two disagreeing means the bundle is lying about
+    itself, which matters more than any of it being small.
+    """
+    import MDAnalysis as mda
+
+    bundle_dir = Path(bundle_dir)
+    universe = mda.Universe(str(bundle_dir / "complex.pdb"),
+                            str(bundle_dir / "trajectory.dcd"))
+    n_frames = int(universe.trajectory.n_frames)
+    n_atoms = int(universe.atoms.n_atoms)
+
+    readme = (bundle_dir / "README.txt").read_text(encoding="utf-8")
+    stated = re.search(r"(\d+) frames, (\d+(?:\.\d+)?) ps apart", readme)
+    if stated is None:
+        raise ValueError(
+            "README.txt does not state the frame count and spacing, so the "
+            "bundle cannot be checked against what it tells the student")
+    claimed, spacing_ps = int(stated.group(1)), float(stated.group(2))
+    if claimed != n_frames:
+        raise ValueError(
+            f"trajectory.dcd holds {n_frames} frames but README.txt claims "
+            f"{claimed}")
+
+    return {"n_frames": n_frames, "n_atoms": n_atoms,
+            "spacing_ps": spacing_ps,
+            "span_ns": n_frames * spacing_ps / 1000.0}
+
+
+def describe(bundle_dir, stats: dict | None = None) -> str:
     """A short listing, for printing after an export."""
     bundle_dir = Path(bundle_dir)
     lines = [f"{bundle_dir.name}/"]
@@ -445,6 +490,11 @@ def describe(bundle_dir) -> str:
         size = path.stat().st_size
         unit = f"{size / 1e6:.1f} MB" if size >= 1e6 else f"{size / 1e3:.0f} kB"
         lines.append(f"   {path.name:<22} {unit:>10}")
+    if stats is not None:
+        lines.append(
+            f"   {stats['n_frames']} frames, {stats['n_atoms']} atoms, "
+            f"{stats['span_ns']:.1f} ns at {stats['spacing_ps']:.0f} ps "
+            f"per frame")
     return "\n".join(lines)
 
 
@@ -470,6 +520,6 @@ if __name__ == "__main__":
     waters = Path(args.waters) if Path(args.waters).is_file() else None
     bundle = export_bundle(args.tpr, args.xtc, out_dir=args.out,
                            stride=args.stride, protein_waters_pdb=waters)
-    print(describe(bundle))
+    print(describe(bundle, bundle_stats(bundle)))
     if args.zip:
         print(f"zipped to {make_zip(bundle)}")

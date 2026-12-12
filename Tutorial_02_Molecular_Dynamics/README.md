@@ -161,8 +161,8 @@ Tutorial_02_Molecular_Dynamics/
     └── gromacs_benchmark.md         every measurement, with its conditions
 ```
 
-Run the tests with `python -m pytest tests/ -v`: 105 where MDAnalysis is
-installed, 90 elsewhere (the selection tests skip). They cover the parts
+Run the tests with `python -m pytest tests/ -v`: 114 where MDAnalysis is
+installed, 96 elsewhere (the tests that need a trajectory skip). They cover the parts
 that can be wrong without being obvious — an error bar that ignores
 correlation, a plateau criterion fooled by its own noise, a polar hydrogen
 dropped because of a charge threshold, residue numbering lost in a merge, a
